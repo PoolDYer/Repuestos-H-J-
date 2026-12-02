@@ -6,6 +6,12 @@
   "regions": [
     "pdx1"
   ],
+  "rewrites": [
+    {
+      "source": "/api/:path+",
+      "destination": "/api/router?__hj_api_path=:path"
+    }
+  ],
   "functions": {
     "api/**/*.ts": {
       "includeFiles": "prisma/supabase-root.crt"
