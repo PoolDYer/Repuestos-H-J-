@@ -145,7 +145,15 @@
       <!-- 2. CATÁLOGO & COMPATIBILIDADES -->
       <section id="atab-catalog" class="hidden space-y-4">
         <div class="bg-surface-container-lowest rounded-xl border border-[#524343]/60 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <input id="a-cat-search" type="search" placeholder="Buscar repuesto por nombre, SKU, OEM..." class="h-10 px-3 bg-surface-container-low rounded-lg text-xs flex-1 max-w-md"/>
+          <div class="flex flex-wrap gap-2 flex-1">
+            <input id="a-cat-search" type="search" placeholder="Buscar repuesto por nombre, SKU, OEM..." class="h-10 px-3 bg-surface-container-low rounded-lg text-xs flex-1 max-w-md"/>
+            <select id="a-cat-status" class="h-10 px-3 bg-surface-container-low rounded-lg text-xs font-semibold">
+              <option value="">Todos</option>
+              <option value="ACTIVOS">Activos (Publicados)</option>
+              <option value="INACTIVOS">Inactivos</option>
+              <option value="PENDIENTE">Precio pendiente</option>
+            </select>
+          </div>
           <div class="flex flex-wrap gap-2">
             <button id="a-btn-new-bike" type="button" class="px-3 py-2 rounded-lg bg-surface-container-high hover:bg-surface-container text-xs font-bold inline-flex items-center gap-1">
               <span class="material-symbols-outlined text-[16px]">two_wheeler</span> + Modelo Moto
@@ -168,6 +176,7 @@
               <input id="a-inv-search" type="search" placeholder="Filtrar SKU, estante..." class="h-10 px-3 bg-surface-container-low rounded-lg text-xs"/>
               <select id="a-inv-status" class="h-10 px-3 bg-surface-container-low rounded-lg text-xs font-semibold">
                 <option value="">Todos los estados</option>
+                <option value="ACTIVOS">Solo activos (Publicados)</option>
                 <option value="DISPONIBLE">Disponible</option>
                 <option value="STOCK_BAJO">Stock Bajo</option>
                 <option value="AGOTADO">Agotado</option>

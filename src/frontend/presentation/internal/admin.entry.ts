@@ -124,12 +124,22 @@ async function loadDashboard() {
 
 async function loadCatalog() {
   const q = (document.getElementById('a-cat-search') as HTMLInputElement | null)?.value || '';
+  const statusFilter = (document.getElementById('a-cat-status') as HTMLSelectElement | null)?.value || '';
   const [{ parts }, { bikes }] = await Promise.all([
     internalApi.listInternalParts(q || undefined),
     internalApi.listBikes(),
   ]);
   partsCache = parts;
   bikesCache = bikes;
+
+  const filteredParts = parts
+    .filter((p) => {
+      if (statusFilter === 'ACTIVOS') return p.isActive;
+      if (statusFilter === 'INACTIVOS') return !p.isActive;
+      if (statusFilter === 'PENDIENTE') return p.price <= 0;
+      return true;
+    })
+    .sort((a, b) => Number(b.isActive) - Number(a.isActive));
 
   const bikesBar = document.getElementById('a-bikes-bar');
   if (bikesBar) {
@@ -165,20 +175,23 @@ async function loadCatalog() {
         </tr>
       </thead>
       <tbody class="divide-y divide-white/10">
-        ${parts.map((p) => `
-          <tr class="${p.isActive ? '' : 'opacity-50'}">
+        ${filteredParts.map((p) => {
+          const computedStatus = p.stockStatus || (p.isActive ? (p.stock <= 0 ? 'AGOTADO' : p.stock <= p.stockMinimo ? 'STOCK_BAJO' : 'DISPONIBLE') : 'INACTIVO');
+          return `
+          <tr class="${p.isActive ? '' : 'opacity-60'}">
             <td class="p-3 font-mono font-bold text-primary">${p.sku}<div class="text-[10px] text-outline">${p.oemCode}</div></td>
             <td class="p-3 font-semibold">${p.title}<div class="text-[10px] text-outline">${p.compatModels.join(', ') || 'Compatibilidad por confirmar'}</div></td>
             <td class="p-3 uppercase">${p.category}</td>
             <td class="p-3 text-right font-mono">${p.costPrice === 0 && p.specs['Costo de compra'] === 'Pendiente' ? 'Pendiente' : formatSoles(p.costPrice)}</td>
             <td class="p-3 text-right font-mono font-bold">${p.price > 0 ? formatSoles(p.price) : '<span class="text-secondary">Pendiente</span>'}</td>
-            <td class="p-3 text-center font-mono font-bold">${p.stock} ${stockBadge(p.stockStatus)}</td>
+            <td class="p-3 text-center font-mono font-bold">${p.stock} ${stockBadge(computedStatus)}</td>
             <td class="p-3 text-right space-x-1 whitespace-nowrap">
               <button type="button" data-edit-part="${p.id}" class="px-2.5 py-1 rounded bg-surface-container-high hover:bg-surface-container font-bold">Editar</button>
               <button type="button" data-toggle-part="${p.id}" data-active="${p.isActive}" ${p.price <= 0 && !p.isActive ? 'disabled title="Define el precio de venta para activar"' : ''} class="disabled:opacity-50 px-2.5 py-1 rounded ${p.isActive ? 'bg-error-container text-on-error-container' : 'bg-tertiary-fixed text-on-tertiary-fixed'} font-bold">${p.isActive ? 'Desactivar' : 'Activar'}</button>
             </td>
           </tr>
-        `).join('')}
+        `;
+        }).join('')}
       </tbody>
     </table>
   `;
@@ -196,7 +209,7 @@ async function loadCatalog() {
         const cur = b.getAttribute('data-active') === 'true';
         await internalApi.togglePartActive(id, !cur);
         showToast(!cur ? '✓ Repuesto activado' : 'Repuesto desactivado');
-        await Promise.all([loadCatalog(), loadDashboard()]);
+        await Promise.all([loadCatalog(), loadInventoryAndKardex(), loadDashboard()]);
       } catch (err) {
         showToast(err instanceof Error ? err.message : 'Error actualizando estado del repuesto');
       }
@@ -875,6 +888,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   });
 
   document.getElementById('a-cat-search')?.addEventListener('input', () => void loadCatalog());
+  document.getElementById('a-cat-status')?.addEventListener('change', () => void loadCatalog());
   document.getElementById('a-btn-new-part')?.addEventListener('click', () => openPartModal());
   document.getElementById('a-btn-new-bike')?.addEventListener('click', () => openBikeModal());
 

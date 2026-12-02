@@ -38,7 +38,11 @@ export class PrismaInventoryRepository implements IInventoryRepository {
     });
 
     if (filter?.status) {
-      items = items.filter((i) => i.status === filter.status);
+      if ((filter.status as string) === 'ACTIVOS') {
+        items = items.filter((i) => i.isActive);
+      } else {
+        items = items.filter((i) => i.status === filter.status);
+      }
     }
     if (filter?.q && filter.q.trim()) {
       const q = filter.q.trim().toLowerCase();
@@ -46,6 +50,8 @@ export class PrismaInventoryRepository implements IInventoryRepository {
         [i.sku, i.oemCode, i.title, i.brand, i.warehouseLocation].some((v) => v.toLowerCase().includes(q)),
       );
     }
+
+    items.sort((a, b) => Number(b.isActive) - Number(a.isActive) || a.title.localeCompare(b.title));
 
     return items;
   }

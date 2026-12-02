@@ -57,8 +57,14 @@ export class AdminManageCatalogUseCase {
     private readonly audit: IAuditWriter,
   ) {}
 
-  async listAll(query: CatalogQuery): Promise<PartEntity[]> {
-    return this.parts.search({ ...query, includeInactive: true });
+  async listAll(query: CatalogQuery): Promise<Array<PartEntity & { stockStatus: ReturnType<typeof computeStockStatus> }>> {
+    const items = await this.parts.search({ ...query, includeInactive: true });
+    return items
+      .map((part) => ({
+        ...part,
+        stockStatus: computeStockStatus(part.stock, part.stockMinimo, part.isActive),
+      }))
+      .sort((a, b) => Number(b.isActive) - Number(a.isActive));
   }
 
   async upsertPart(input: UpsertPartInput, actor: AuthTokenPayload, savePhoto?: () => Promise<string>): Promise<PartEntity> {
