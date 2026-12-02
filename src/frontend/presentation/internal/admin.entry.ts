@@ -131,6 +131,24 @@ async function loadCatalog() {
   partsCache = parts;
   bikesCache = bikes;
 
+  const bikesBar = document.getElementById('a-bikes-bar');
+  if (bikesBar) {
+    bikesBar.innerHTML = bikes.length === 0
+      ? '<span class="text-outline">Modelos de moto: ninguno registrado aún. Usa <strong>+ Modelo Moto</strong> para agregar.</span>'
+      : `<span class="font-bold uppercase text-outline mr-1">Motos (${bikes.length}):</span>${bikes.map((b) => `
+        <button type="button" data-edit-bike="${b.id}" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-surface-container hover:bg-surface-container-high border border-white/10 text-on-surface font-semibold transition-colors">
+          <span>${b.brand} ${b.model}</span>
+          <span class="text-[10px] text-secondary font-bold">Editar</span>
+        </button>
+      `).join('')}`;
+    bikesBar.querySelectorAll('[data-edit-bike]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const bike = bikesCache.find((b) => b.id === btn.getAttribute('data-edit-bike'));
+        if (bike) openBikeModal(bike);
+      });
+    });
+  }
+
   const box = document.getElementById('a-cat-table');
   if (!box) return;
   box.innerHTML = `
@@ -187,7 +205,12 @@ async function loadCatalog() {
 }
 
 function openPartModal(existing?: AdminPartDto) {
-  const compatSet = new Set(existing?.compatModels || ['CB190R']);
+  const compatSet = new Set(existing?.compatModels || (existing ? [] : ['CB190R']));
+  const categoryOptions = ['frenos', 'transmision', 'filtros', 'motor', 'electricidad', 'suspension', 'llantas', 'lubricantes', 'accesorios'];
+  if (existing?.category && !categoryOptions.includes(existing.category)) {
+    categoryOptions.push(existing.category);
+  }
+  const hasPrice = (existing?.price ?? 0) > 0;
   openModal(existing ? `Editar Repuesto · ${existing.sku}` : 'Nuevo Repuesto en Catálogo', `
     <form id="a-part-form" class="space-y-3">
       <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
@@ -202,18 +225,25 @@ function openPartModal(existing?: AdminPartDto) {
       <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
         <div><label class="font-bold block mb-1">Categoría</label>
           <select id="pf-cat" class="w-full h-9 px-2 bg-surface-container-low rounded font-semibold">
-            ${['frenos', 'transmision', 'filtros', 'motor', 'electricidad', 'suspension', 'lubricantes', 'accesorios'].map((c) => `<option value="${c}" ${existing?.category === c ? 'selected' : ''}>${c}</option>`).join('')}
+            ${categoryOptions.map((c) => `<option value="${escapeAttr(c)}" ${existing?.category === c ? 'selected' : ''}>${escapeAttr(c)}</option>`).join('')}
           </select>
         </div>
         <div><label class="font-bold block mb-1">Costo (S/) *</label><input id="pf-cost" type="number" step="0.01" min="0" required value="${existing?.costPrice ?? 25}" class="w-full h-9 px-2 bg-surface-container-low rounded font-mono"/></div>
-        <div><label for="pf-price" class="font-bold block mb-1">Venta (S/)${existing?.isActive ? ' *' : ''}</label><input id="pf-price" type="number" step="0.01" min="0.01" ${existing?.isActive ? 'required' : 'placeholder="Pendiente"'} value="${existing?.price || ''}" class="w-full h-9 px-2 bg-surface-container-low rounded font-mono"/></div>
+        <div><label for="pf-price" class="font-bold block mb-1">Venta (S/)${existing?.isActive ? ' *' : ''}</label><input id="pf-price" type="number" step="0.01" min="${existing?.isActive ? '0.01' : '0'}" ${existing?.isActive ? 'required' : 'placeholder="Pendiente"'} value="${existing?.price || ''}" class="w-full h-9 px-2 bg-surface-container-low rounded font-mono"/></div>
         <div><label class="font-bold block mb-1">Anterior (S/)</label><input id="pf-oldprice" type="number" step="0.01" min="0" value="${existing?.oldPrice ?? ''}" class="w-full h-9 px-2 bg-surface-container-low rounded font-mono"/></div>
       </div>
       <div class="grid grid-cols-3 gap-2">
-        <div><label class="font-bold block mb-1">Stock Inicial</label><input id="pf-stock" type="number" ${existing ? 'disabled' : ''} value="${existing?.stock ?? 10}" class="w-full h-9 px-2 bg-surface-container-low rounded font-mono"/></div>
-        <div><label class="font-bold block mb-1">Stock Mínimo</label><input id="pf-min" type="number" value="${existing?.stockMinimo ?? 3}" class="w-full h-9 px-2 bg-surface-container-low rounded font-mono"/></div>
-        <div><label class="font-bold block mb-1">Ubicación Estante</label><input id="pf-loc" value="${existing?.warehouseLocation || 'EST-A01'}" class="w-full h-9 px-2 bg-surface-container-low rounded font-mono"/></div>
+        <div><label class="font-bold block mb-1">${existing ? 'Stock Actual' : 'Stock Inicial'}</label><input id="pf-stock" type="number" min="0" value="${existing?.stock ?? 10}" class="w-full h-9 px-2 bg-surface-container-low rounded font-mono"/></div>
+        <div><label class="font-bold block mb-1">Stock Mínimo</label><input id="pf-min" type="number" min="0" value="${existing?.stockMinimo ?? 3}" class="w-full h-9 px-2 bg-surface-container-low rounded font-mono"/></div>
+        <div><label class="font-bold block mb-1">Ubicación Estante</label><input id="pf-loc" value="${escapeAttr(existing?.warehouseLocation || 'EST-A01')}" class="w-full h-9 px-2 bg-surface-container-low rounded font-mono"/></div>
       </div>
+      <label class="flex items-center justify-between gap-2 rounded-lg bg-surface-container-low px-3 py-2 cursor-pointer">
+        <span>
+          <span class="font-bold block">Publicar en catálogo público (Activo)</span>
+          <span class="text-[11px] text-outline">Requiere precio de venta mayor a S/ 0.00</span>
+        </span>
+        <input id="pf-active" type="checkbox" ${(existing ? existing.isActive : true) ? 'checked' : ''} ${existing && !hasPrice ? 'disabled' : ''} class="h-4 w-4 accent-primary"/>
+      </label>
       <div class="flex flex-wrap items-start gap-3 rounded-lg bg-surface-container-low p-3">
         <img id="pf-photo-preview" src="${escapeAttr(existing?.imageUrl || 'assets/logo.png')}" alt="Vista previa de la foto" class="h-20 w-20 rounded bg-surface object-contain"/>
         <div class="min-w-0 flex-1 space-y-2">
@@ -227,13 +257,16 @@ function openPartModal(existing?: AdminPartDto) {
           </details>
         </div>
       </div>
-      <div><label class="font-bold block mb-1">Descripción Técnica *</label><textarea id="pf-desc" rows="2" required class="w-full p-2.5 bg-surface-container-low rounded">${existing?.description || ''}</textarea></div>
+      <div><label class="font-bold block mb-1">Descripción Técnica *</label><textarea id="pf-desc" rows="2" required minlength="3" class="w-full p-2.5 bg-surface-container-low rounded">${escapeAttr(existing?.description || '')}</textarea></div>
       <div>
         <label class="font-bold block mb-1">Modelos de Moto Compatibles</label>
         <div class="grid grid-cols-2 sm:grid-cols-3 gap-1.5 max-h-32 overflow-y-auto p-2 bg-surface-container-low rounded">
-          ${bikesCache.map((b) => `<label class="flex items-center gap-1.5"><input type="checkbox" name="pf-compat" value="${b.model}" ${compatSet.has(b.model) ? 'checked' : ''}/><span>${b.brand} ${b.model}</span></label>`).join('')}
+          ${bikesCache.length === 0
+            ? '<span class="col-span-full text-outline">No hay modelos de moto registrados aún. Agrégalos desde "+ Modelo Moto".</span>'
+            : bikesCache.map((b) => `<label class="flex items-center gap-1.5"><input type="checkbox" name="pf-compat" value="${escapeAttr(b.model)}" ${compatSet.has(b.model) ? 'checked' : ''}/><span>${b.brand} ${b.model}</span></label>`).join('')}
         </div>
       </div>
+      <div id="pf-error" role="alert" class="hidden rounded-lg bg-error-container text-on-error-container px-3 py-2 font-semibold"></div>
       <div class="flex justify-end gap-2 pt-2">
         <button type="button" id="pf-cancel" class="px-4 py-2 rounded-lg bg-surface-container-high font-bold">Cancelar</button>
         <button type="submit" class="px-5 py-2 rounded-lg bg-primary text-on-primary font-bold">Guardar Repuesto</button>
@@ -246,9 +279,23 @@ function openPartModal(existing?: AdminPartDto) {
   const imageUrl = form.querySelector<HTMLInputElement>('#pf-img')!;
   const preview = form.querySelector<HTMLImageElement>('#pf-photo-preview')!;
   const photoStatus = form.querySelector<HTMLParagraphElement>('#pf-photo-status')!;
+  const priceInput = form.querySelector<HTMLInputElement>('#pf-price')!;
+  const activeCheck = form.querySelector<HTMLInputElement>('#pf-active')!;
+  const errorBox = form.querySelector<HTMLDivElement>('#pf-error')!;
   const submit = form.querySelector<HTMLButtonElement>('button[type="submit"]')!;
   let pendingPhoto = '';
   let selection = 0;
+
+  function syncPriceAndActive() {
+    const p = Number(priceInput.value);
+    const validPrice = Number.isFinite(p) && p > 0;
+    activeCheck.disabled = !validPrice;
+    if (!validPrice) activeCheck.checked = false;
+    priceInput.min = activeCheck.checked ? '0.01' : '0';
+  }
+  priceInput.addEventListener('input', syncPriceAndActive);
+  activeCheck.addEventListener('change', syncPriceAndActive);
+  syncPriceAndActive();
 
   function resetPhoto() {
     pendingPhoto = '';
@@ -292,31 +339,46 @@ function openPartModal(existing?: AdminPartDto) {
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     if (submit.disabled) return;
+    errorBox.classList.add('hidden');
+    errorBox.textContent = '';
     const compatModels = [...document.querySelectorAll<HTMLInputElement>('input[name="pf-compat"]:checked')].map((c) => c.value);
-    const oldP = (document.getElementById('pf-oldprice') as HTMLInputElement).value;
+    const oldPRaw = (document.getElementById('pf-oldprice') as HTMLInputElement).value.trim();
+    const oldPNum = oldPRaw ? Number(oldPRaw) : 0;
     const brandVal = (document.getElementById('pf-brand') as HTMLInputElement).value.trim();
+    const titleVal = (document.getElementById('pf-title') as HTMLInputElement).value.trim();
+    const catVal = (document.getElementById('pf-cat') as HTMLSelectElement).value;
+    const rawPrice = Number(priceInput.value || 0);
+    const firstWord = brandVal.split(/\s+/)[0] || '';
+    const brandGroup = existing?.brand === brandVal
+      ? existing.brandGroup
+      : (firstWord.length >= 2 ? firstWord : brandVal).toLowerCase();
+    const stockVal = Math.max(0, Math.round(Number((document.getElementById('pf-stock') as HTMLInputElement).value || 0)));
+
     const payload = {
       sku: (document.getElementById('pf-sku') as HTMLInputElement).value.trim(),
       oemCode: (document.getElementById('pf-oem') as HTMLInputElement).value.trim(),
       ean: (document.getElementById('pf-ean') as HTMLInputElement).value.trim() || null,
-      title: (document.getElementById('pf-title') as HTMLInputElement).value.trim(),
+      title: titleVal,
+      shortTitle: titleVal,
       brand: brandVal,
-      brandGroup: existing?.brand === brandVal ? existing.brandGroup : brandVal.split(' ')[0].toLowerCase(),
-      category: (document.getElementById('pf-cat') as HTMLSelectElement).value,
-      costPrice: Number((document.getElementById('pf-cost') as HTMLInputElement).value),
-      price: Number((document.getElementById('pf-price') as HTMLInputElement).value),
-      oldPrice: oldP ? Number(oldP) : null,
-      stockMinimo: Number((document.getElementById('pf-min') as HTMLInputElement).value),
+      brandGroup,
+      series: brandVal,
+      category: catVal,
+      subsystem: existing?.category === catVal ? (existing.subsystem ?? catVal) : catVal,
+      costPrice: Number((document.getElementById('pf-cost') as HTMLInputElement).value || 0),
+      price: Number.isFinite(rawPrice) ? rawPrice : 0,
+      oldPrice: Number.isFinite(oldPNum) && oldPNum > 0 ? oldPNum : null,
+      isActive: activeCheck.checked && rawPrice > 0,
+      stockMinimo: Math.max(0, Math.round(Number((document.getElementById('pf-min') as HTMLInputElement).value || 0))),
       warehouseLocation: (document.getElementById('pf-loc') as HTMLInputElement).value.trim(),
       imageUrl: imageUrl.value.trim() || 'assets/logo.png',
       ...(pendingPhoto ? { imageUpload: pendingPhoto.split(',', 2)[1] } : {}),
       description: (document.getElementById('pf-desc') as HTMLTextAreaElement).value.trim(),
       compatModels,
       ...(existing ? {
-        refCode: existing.refCode, specs: existing.specs, series: existing.series, shortTitle: existing.shortTitle,
-        subsystem: existing.subsystem, axis: existing.axis, compound: existing.compound,
-      } : {}),
-      ...(!existing ? { initialStock: Number((document.getElementById('pf-stock') as HTMLInputElement).value) } : {}),
+        refCode: existing.refCode, specs: existing.specs, axis: existing.axis, compound: existing.compound,
+        stock: stockVal,
+      } : { initialStock: stockVal }),
     };
     submit.disabled = true;
     photoInput.disabled = true;
@@ -329,12 +391,60 @@ function openPartModal(existing?: AdminPartDto) {
       showToast('✓ Repuesto guardado en catálogo');
       await Promise.all([loadCatalog(), loadInventoryAndKardex(), loadDashboard()]);
     } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Error guardando repuesto');
+      const msg = err instanceof Error ? err.message : 'Error guardando repuesto';
+      errorBox.textContent = msg;
+      errorBox.classList.remove('hidden');
+      showToast(msg);
     } finally {
       submit.disabled = false;
       photoInput.disabled = false;
       imageUrl.disabled = false;
       submit.textContent = 'Guardar Repuesto';
+    }
+  });
+}
+
+function openBikeModal(existing?: BikeModelDto) {
+  openModal(existing ? `Editar Moto · ${existing.brand} ${existing.model}` : 'Agregar Modelo de Moto', `
+    <form id="a-bike-form" class="space-y-3">
+      <div class="grid grid-cols-2 gap-2">
+        <div><label class="font-bold block mb-1">Marca *</label><input id="bf-brand" required value="${escapeAttr(existing?.brand || '')}" placeholder="Ej. Honda" class="w-full h-9 px-2.5 bg-surface-container-low rounded"/></div>
+        <div><label class="font-bold block mb-1">Modelo *</label><input id="bf-model" required value="${escapeAttr(existing?.model || '')}" placeholder="Ej. Tornado 250" class="w-full h-9 px-2.5 bg-surface-container-low rounded"/></div>
+      </div>
+      <div><label class="font-bold block mb-1">Cilindrada / Versión *</label><input id="bf-disp" required value="${escapeAttr(existing?.displacement || '250cc Estándar')}" class="w-full h-9 px-2.5 bg-surface-container-low rounded"/></div>
+      <div><label class="font-bold block mb-1">Años (separados por coma)</label><input id="bf-years" required value="${escapeAttr((existing?.years || ['2024', '2023', '2022', '2021']).join(','))}" class="w-full h-9 px-2.5 bg-surface-container-low rounded font-mono"/></div>
+      <div id="bf-error" role="alert" class="hidden rounded-lg bg-error-container text-on-error-container px-3 py-2 font-semibold"></div>
+      <div class="flex justify-end gap-2">
+        <button type="button" id="bf-cancel" class="px-4 py-2 rounded-lg bg-surface-container-high font-bold">Cancelar</button>
+        <button type="submit" class="px-5 py-2 rounded-lg bg-primary text-on-primary font-bold">Guardar Moto</button>
+      </div>
+    </form>
+  `);
+  document.getElementById('bf-cancel')?.addEventListener('click', closeModal);
+  document.getElementById('a-bike-form')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const errEl = document.getElementById('bf-error');
+    errEl?.classList.add('hidden');
+    const payload = {
+      brand: (document.getElementById('bf-brand') as HTMLInputElement).value.trim(),
+      model: (document.getElementById('bf-model') as HTMLInputElement).value.trim(),
+      displacement: (document.getElementById('bf-disp') as HTMLInputElement).value.trim(),
+      years: (document.getElementById('bf-years') as HTMLInputElement).value.split(',').map((s) => s.trim()).filter(Boolean),
+      versions: existing?.versions?.length ? existing.versions : ['Estándar OEM'],
+    };
+    try {
+      if (existing) await internalApi.updateBike(existing.id, payload);
+      else await internalApi.upsertBike(payload);
+      closeModal();
+      showToast('✓ Modelo de moto guardado');
+      await loadCatalog();
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Error guardando modelo de moto';
+      if (errEl) {
+        errEl.textContent = msg;
+        errEl.classList.remove('hidden');
+      }
+      showToast(msg);
     }
   });
 }
@@ -766,36 +876,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   document.getElementById('a-cat-search')?.addEventListener('input', () => void loadCatalog());
   document.getElementById('a-btn-new-part')?.addEventListener('click', () => openPartModal());
-  document.getElementById('a-btn-new-bike')?.addEventListener('click', () => {
-    openModal('Agregar / Actualizar Modelo de Moto', `
-      <form id="a-bike-form" class="space-y-3">
-        <div class="grid grid-cols-2 gap-2">
-          <div><label class="font-bold block mb-1">Marca *</label><input id="bf-brand" required placeholder="Ej. Honda" class="w-full h-9 px-2.5 bg-surface-container-low rounded"/></div>
-          <div><label class="font-bold block mb-1">Modelo *</label><input id="bf-model" required placeholder="Ej. Tornado 250" class="w-full h-9 px-2.5 bg-surface-container-low rounded"/></div>
-        </div>
-        <div><label class="font-bold block mb-1">Cilindrada / Versión *</label><input id="bf-disp" required value="250cc Estándar" class="w-full h-9 px-2.5 bg-surface-container-low rounded"/></div>
-        <div><label class="font-bold block mb-1">Años (separados por coma)</label><input id="bf-years" value="2024,2023,2022,2021" class="w-full h-9 px-2.5 bg-surface-container-low rounded font-mono"/></div>
-        <div class="flex justify-end"><button type="submit" class="px-5 py-2 rounded-lg bg-primary text-on-primary font-bold">Guardar Moto</button></div>
-      </form>
-    `);
-    document.getElementById('a-bike-form')?.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      try {
-        await internalApi.upsertBike({
-          brand: (document.getElementById('bf-brand') as HTMLInputElement).value.trim(),
-          model: (document.getElementById('bf-model') as HTMLInputElement).value.trim(),
-          displacement: (document.getElementById('bf-disp') as HTMLInputElement).value.trim(),
-          years: (document.getElementById('bf-years') as HTMLInputElement).value.split(',').map((s) => s.trim()).filter(Boolean),
-          versions: ['Estándar OEM'],
-        });
-        closeModal();
-        showToast('✓ Modelo de moto guardado');
-        await loadCatalog();
-      } catch (err) {
-        showToast(err instanceof Error ? err.message : 'Error guardando modelo de moto');
-      }
-    });
-  });
+  document.getElementById('a-btn-new-bike')?.addEventListener('click', () => openBikeModal());
 
   document.getElementById('a-inv-search')?.addEventListener('input', () => void loadInventoryAndKardex());
   document.getElementById('a-inv-status')?.addEventListener('change', () => void loadInventoryAndKardex());

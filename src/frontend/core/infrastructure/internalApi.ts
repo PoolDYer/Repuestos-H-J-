@@ -72,8 +72,11 @@ export const internalApi = {
   togglePartActive: (id: string, isActive: boolean) =>
     httpClient.patch<{ part: AdminPartDto }>(`/api/admin/parts/${encodeURIComponent(id)}/active`, { isActive }),
 
-  upsertBike: (payload: { brand: string; model: string; years: string[]; versions: string[]; displacement: string }) =>
+  upsertBike: (payload: { id?: string; brand: string; model: string; years: string[]; versions: string[]; displacement: string }) =>
     httpClient.post<{ bike: BikeModelDto }>('/api/admin/bikes', payload),
+
+  updateBike: (id: string, payload: { brand: string; model: string; years: string[]; versions: string[]; displacement: string }) =>
+    httpClient.put<{ bike: BikeModelDto }>(`/api/admin/bikes/${encodeURIComponent(id)}`, payload),
 
   // Inventory & Kardex
   listInventory: (params?: { status?: string; q?: string }) => {

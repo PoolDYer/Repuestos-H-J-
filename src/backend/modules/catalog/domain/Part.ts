@@ -76,11 +76,13 @@ export interface UpsertPartInput {
   isActive?: boolean;
   compatModels: string[];
   initialStock?: number;
+  stock?: number;
   stockMinimo?: number;
   warehouseLocation?: string;
 }
 
 export interface UpsertBikeInput {
+  id?: string;
   brand: string;
   model: string;
   years: string[];

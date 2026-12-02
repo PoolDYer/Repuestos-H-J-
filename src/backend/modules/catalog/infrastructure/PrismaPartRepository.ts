@@ -163,18 +163,36 @@ export class PrismaPartRepository implements IPartRepository {
             isActive: input.isActive ?? existing.isActive,
           },
         });
-        if (input.stockMinimo !== undefined || input.warehouseLocation !== undefined) {
+        const prevStock = existing.inventory?.stockActual ?? 0;
+        const hasStockEdit = typeof input.stock === 'number' && Number.isInteger(input.stock) && input.stock >= 0;
+        const nextStock = hasStockEdit ? input.stock! : prevStock;
+        if (input.stockMinimo !== undefined || input.warehouseLocation !== undefined || hasStockEdit) {
           await tx.inventoryItem.upsert({
             where: { partId: id },
             update: {
+              ...(hasStockEdit ? { stockActual: nextStock } : {}),
               ...(input.stockMinimo !== undefined ? { stockMinimo: input.stockMinimo } : {}),
               ...(input.warehouseLocation !== undefined ? { warehouseLocation: input.warehouseLocation } : {}),
             },
             create: {
               partId: id,
-              stockActual: input.initialStock ?? 0,
+              stockActual: hasStockEdit ? nextStock : (input.initialStock ?? 0),
               stockMinimo: input.stockMinimo ?? 3,
               warehouseLocation: input.warehouseLocation ?? 'EST-01',
+            },
+          });
+        }
+        const stockDelta = nextStock - prevStock;
+        if (hasStockEdit && stockDelta !== 0) {
+          await tx.kardexMovement.create({
+            data: {
+              partId: id,
+              userId,
+              type: stockDelta > 0 ? 'AJUSTE_POSITIVO' : 'AJUSTE_NEGATIVO',
+              qty: Math.abs(stockDelta),
+              stockBefore: prevStock,
+              stockAfter: nextStock,
+              reason: 'Ajuste manual desde edición de catálogo',
             },
           });
         }
@@ -266,22 +284,25 @@ export class PrismaPartRepository implements IPartRepository {
   }
 
   async upsertBikeModel(input: UpsertBikeInput): Promise<BikeModelEntity> {
-    const row = await prisma.bikeModel.upsert({
-      where: { model: input.model.trim() },
-      update: {
-        brand: input.brand.trim(),
-        yearsJson: JSON.stringify(input.years),
-        versionsJson: JSON.stringify(input.versions),
-        displacement: input.displacement.trim(),
-      },
-      create: {
-        brand: input.brand.trim(),
-        model: input.model.trim(),
-        yearsJson: JSON.stringify(input.years),
-        versionsJson: JSON.stringify(input.versions),
-        displacement: input.displacement.trim(),
-      },
-    });
+    const data = {
+      brand: input.brand.trim(),
+      model: input.model.trim(),
+      yearsJson: JSON.stringify(input.years),
+      versionsJson: JSON.stringify(input.versions),
+      displacement: input.displacement.trim(),
+    };
+    const row = input.id
+      ? await prisma.bikeModel.update({ where: { id: input.id }, data })
+      : await prisma.bikeModel.upsert({
+          where: { model: data.model },
+          update: {
+            brand: data.brand,
+            yearsJson: data.yearsJson,
+            versionsJson: data.versionsJson,
+            displacement: data.displacement,
+          },
+          create: data,
+        });
     return {
       id: row.id,
       brand: row.brand,

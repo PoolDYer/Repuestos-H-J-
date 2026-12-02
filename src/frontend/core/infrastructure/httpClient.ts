@@ -30,11 +30,14 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
     }
   }
   if (!res.ok) {
-    throw new ApiRequestError(
-      (data.error as string) || `Error HTTP ${res.status}`,
-      res.status,
-      data.code as string | undefined,
-    );
+    const firstIssue = Array.isArray(data.issues) && data.issues.length > 0
+      ? (data.issues[0] as { path?: string; message?: string })
+      : null;
+    const baseMsg = (data.error as string) || `Error HTTP ${res.status}`;
+    const detailMsg = firstIssue?.message
+      ? `${baseMsg}${firstIssue.path ? ` (${firstIssue.path})` : ''}: ${firstIssue.message}`
+      : baseMsg;
+    throw new ApiRequestError(detailMsg, res.status, data.code as string | undefined);
   }
   return data as T;
 }

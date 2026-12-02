@@ -194,6 +194,38 @@ describe('Modular Monolith HTTP Integration (Storefront + Auth + Sales + Kardex)
 
     const partAfterVoid = await app.inject({ method: 'GET', url: `/api/public/parts/${createdPartId}` });
     expect(partAfterVoid.json().part.stock).toBe(10);
+
+    // Admin edita repuesto (título, categoría llantas, OEM corto y ajuste de stock)
+    const editPartRes = await app.inject({
+      method: 'PUT',
+      url: `/api/admin/parts/${createdPartId}`,
+      headers: { cookie: adminCookie },
+      payload: {
+        sku: createPart.json().part.sku,
+        oemCode: '1',
+        brand: 'H & J',
+        brandGroup: 'h & j',
+        series: 'H & J',
+        title: 'Llanta Edición Test Actualizada',
+        shortTitle: 'Llanta Edición Test Actualizada',
+        category: 'llantas',
+        subsystem: 'llantas',
+        price: 145,
+        costPrice: 85,
+        description: 'Llanta actualizada correctamente desde edición',
+        imageUrl: 'assets/logo.png',
+        isActive: true,
+        compatModels: ['CB190R'],
+        stock: 14,
+        stockMinimo: 2,
+        warehouseLocation: 'EST-B02',
+      },
+    });
+    expect(editPartRes.statusCode).toBe(200);
+    expect(editPartRes.json().part.title).toBe('Llanta Edición Test Actualizada');
+    expect(editPartRes.json().part.shortTitle).toBe('Llanta Edición Test Actualizada');
+    expect(editPartRes.json().part.category).toBe('llantas');
+    expect(editPartRes.json().part.stock).toBe(14);
   });
 
   it('Enforces RBAC for Services & Purchases and calculates Caja Física, Yape, and Weekly Mon-Sun reports', async () => {

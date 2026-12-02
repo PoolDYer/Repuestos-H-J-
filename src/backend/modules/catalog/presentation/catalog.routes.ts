@@ -12,29 +12,30 @@ import type {
 
 const upsertPartSchema = z.object({
   id: z.string().optional(),
-  sku: z.string().min(2),
-  oemCode: z.union([z.string().trim().min(2), z.literal('')]).default(''),
+  sku: z.string().trim().min(2),
+  oemCode: z.string().trim().default(''),
   refCode: z.string().optional().nullable(),
   ean: z.string().optional().nullable(),
-  brand: z.string().min(2),
-  brandGroup: z.string().min(2),
+  brand: z.string().trim().min(2),
+  brandGroup: z.string().trim().min(2),
   series: z.string().optional().nullable(),
-  title: z.string().min(3),
+  title: z.string().trim().min(3),
   shortTitle: z.string().optional().nullable(),
-  category: z.string().min(2),
+  category: z.string().trim().min(2),
   subsystem: z.string().optional().nullable(),
   axis: z.string().optional().nullable(),
   compound: z.string().optional().nullable(),
   price: z.number().nonnegative(),
   oldPrice: z.number().positive().optional().nullable(),
   costPrice: z.number().nonnegative(),
-  description: z.string().min(3),
+  description: z.string().trim().min(3),
   specs: z.record(z.string()).optional(),
-  imageUrl: z.string().min(4),
+  imageUrl: z.string().trim().min(4),
   imageUpload: z.string().min(1).max(Math.ceil(PART_PHOTO_MAX_BYTES / 3) * 4).optional(),
   isActive: z.boolean().optional(),
   compatModels: z.array(z.string()).default([]),
   initialStock: z.number().int().nonnegative().optional(),
+  stock: z.number().int().nonnegative().optional(),
   stockMinimo: z.number().int().nonnegative().optional(),
   warehouseLocation: z.string().optional(),
 });
@@ -42,11 +43,12 @@ const upsertPartSchema = z.object({
 const partBodyLimit = 1536 * 1024;
 
 const upsertBikeSchema = z.object({
-  brand: z.string().min(2),
-  model: z.string().min(2),
+  id: z.string().optional(),
+  brand: z.string().trim().min(2),
+  model: z.string().trim().min(2),
   years: z.array(z.string()).min(1),
   versions: z.array(z.string()).default(['Estándar OEM']),
-  displacement: z.string().min(2),
+  displacement: z.string().trim().min(2),
 });
 
 export function registerCatalogRoutes(
@@ -133,5 +135,12 @@ export function registerCatalogRoutes(
     const body = upsertBikeSchema.parse(req.body);
     const bike = await deps.adminManage.upsertBike(body, req.authUser!);
     return reply.status(201).send({ bike });
+  });
+
+  app.put('/api/admin/bikes/:id', { preHandler: deps.guards.requireRole('ADMIN') }, async (req) => {
+    const { id } = z.object({ id: z.string().min(1) }).parse(req.params);
+    const body = upsertBikeSchema.parse({ ...(req.body as Record<string, unknown>), id });
+    const bike = await deps.adminManage.upsertBike(body, req.authUser!);
+    return { bike };
   });
 }

@@ -38,7 +38,7 @@ function renderInstallBanner(triggerInstall: () => Promise<boolean>): void {
     'position:fixed',
     'right:16px',
     'bottom:16px',
-    'z-index:9999',
+    'z-index:40',
     'display:flex',
     'align-items:center',
     'gap:10px',
