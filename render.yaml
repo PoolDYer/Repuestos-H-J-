@@ -1,0 +1,20 @@
+services:
+  - type: web
+    name: repuestos-hj-motors
+    runtime: node
+    plan: free
+    region: oregon
+    buildCommand: npm ci --include=dev && npm run build:postgres
+    startCommand: npm run start:postgres
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: 22.22.0
+      - key: NODE_ENV
+        value: production
+      - key: TZ
+        value: America/Lima
+      - key: DATABASE_URL
+        sync: false
+      - key: JWT_ACCESS_SECRET
+        generateValue: true

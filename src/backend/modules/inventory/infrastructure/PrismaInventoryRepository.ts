@@ -1,5 +1,5 @@
 import { NotFoundError, ValidationError } from '../../../shared/domain/errors.js';
-import { prisma } from '../../../shared/infrastructure/prisma.js';
+import { prisma, runStockTransaction } from '../../../shared/infrastructure/prisma.js';
 import {
   computeStockStatus,
   type IInventoryRepository,
@@ -59,7 +59,7 @@ export class PrismaInventoryRepository implements IInventoryRepository {
     stockMinimo?: number;
     warehouseLocation?: string;
   }): Promise<InventoryItemView> {
-    return prisma.$transaction(async (tx) => {
+    return runStockTransaction(async (tx) => {
       const part = await tx.part.findUnique({
         where: { id: input.partId },
         include: { inventory: true },

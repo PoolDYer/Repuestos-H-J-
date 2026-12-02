@@ -6,6 +6,7 @@ dist/
 .env
 .env.*
 !.env.example
+/prisma/.postgresql.prisma
 /prisma/*.db
 /prisma/*.db-*
 /prisma/*.sqlite

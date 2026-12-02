@@ -11,7 +11,11 @@
     "db:push": "prisma db push",
     "db:seed": "tsx prisma/seed.ts",
     "db:setup": "prisma generate && prisma db push && tsx prisma/seed.ts",
-    "test": "vitest run"
+    "test": "vitest run",
+    "db:generate:postgres": "node scripts/prisma-postgres.mjs generate",
+    "db:schema:postgres": "node scripts/prisma-postgres.mjs schema",
+    "start:postgres": "tsx src/backend/main.ts",
+    "build:postgres": "npm run db:generate:postgres && npm run build"
   },
   "dependencies": {
     "@fastify/cookie": "^11.0.2",

@@ -1,6 +1,6 @@
 import { ConflictError, NotFoundError, ValidationError } from '../../../shared/domain/errors.js';
 import { normalizeSplitPayment } from '../../../shared/domain/paymentSplit.js';
-import { prisma } from '../../../shared/infrastructure/prisma.js';
+import { prisma, runStockTransaction } from '../../../shared/infrastructure/prisma.js';
 import type {
   DigitalComplementMethod,
   ISaleRepository,
@@ -87,7 +87,7 @@ export class PrismaSaleRepository implements ISaleRepository {
     }
     const itemsList = [...mergedMap.values()];
 
-    return prisma.$transaction(async (tx) => {
+    return runStockTransaction(async (tx) => {
       const resolvedItems: Array<{
         partId: string;
         partTitle: string;
@@ -253,7 +253,7 @@ export class PrismaSaleRepository implements ISaleRepository {
   }
 
   async voidWithInventoryRestore(id: string, actorUserId: string, reason: string): Promise<SaleEntity> {
-    return prisma.$transaction(async (tx) => {
+    return runStockTransaction(async (tx) => {
       const sale = await tx.sale.findUnique({
         where: { id },
         include: { seller: { select: { fullName: true } }, items: true },

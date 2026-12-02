@@ -1,6 +1,6 @@
 import { ConflictError, NotFoundError } from '../../../shared/domain/errors.js';
 import { allocatePaymentInflow } from '../../../shared/domain/paymentSplit.js';
-import { prisma } from '../../../shared/infrastructure/prisma.js';
+import { prisma, runStockTransaction } from '../../../shared/infrastructure/prisma.js';
 import {
   formatIsoDateLocal,
   getDayRangeLocal,
@@ -442,7 +442,7 @@ export class PrismaReportingRepository implements IReportingRepository {
     const suffix = Math.random().toString(36).slice(2, 5).toUpperCase();
     const purchaseCode = `CMP-${year}-${String(count + 1).padStart(4, '0')}-${suffix}`;
 
-    const created = await prisma.$transaction(async (tx) => {
+    const created = await runStockTransaction(async (tx) => {
       if (input.partId) {
         const part = await tx.part.findUnique({ where: { id: input.partId }, include: { inventory: true } });
         if (!part) throw new NotFoundError('El repuesto vinculado no existe en el catálogo.');
@@ -514,7 +514,7 @@ export class PrismaReportingRepository implements IReportingRepository {
   }
 
   async deletePurchase(id: string, userId: string): Promise<void> {
-    await prisma.$transaction(async (tx) => {
+    await runStockTransaction(async (tx) => {
       const purchase = await tx.purchaseExpense.findUnique({ where: { id } });
       if (!purchase) throw new NotFoundError('Registro de compra/gasto no encontrado.');
 
@@ -734,7 +734,7 @@ export class PrismaReportingRepository implements IReportingRepository {
   }
 
   async resetFinancialRecords(input: { restoreActiveSalesStock: boolean; userId: string }): Promise<ResetFinancialRecordsResult> {
-    return prisma.$transaction(async (tx) => {
+    return runStockTransaction(async (tx) => {
       let restoredUnits = 0;
 
       if (input.restoreActiveSalesStock) {
