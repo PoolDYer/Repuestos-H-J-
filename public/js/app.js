@@ -67,7 +67,6 @@
       plate: '2941-8B',
       vin: '9C2KC250*NR102941',
       odometer: 11840,
-      compatibleCount: 148,
       image: 'https://lh3.googleusercontent.com/aida-public/AB6AXuDoRbYoIR4rmgypdD5FEn5PoTWIlqkmtvBXUukzJNiSj-nPdyeQ6-5Ih1uy0plPa0AjBGRcDkXKQe5lNiRHXqiSxGzBQfdtyUOfiK2TI1kkA6bck1vhsS9FFZg0gtm1dx762_Zi2RaZlsF7zmwV7SiuXA9CYw8C9nxe-0bWdEbDMJ9OI1qvAigX_ShiHyq-6OAbYLt3gam22j7xY6RKxPf8JTiNvY0t7hv7ZhNaFiQ'
     },
     {
@@ -80,7 +79,6 @@
       plate: '4812-3F',
       vin: 'MD2A36CY*MC20412',
       odometer: 18200,
-      compatibleCount: 210,
       image: 'https://lh3.googleusercontent.com/aida-public/AB6AXuACpY_tlHH_NEY4PpaAj4v5hkHwEvfNPoNIXUI-YJYUBqNo8eHoZK-ZcHOyih-RlhyZqdMKC2DqOIlxIJEuD5bqGDIf8KS7bQaRsBOLmKSldvuzfgV1h7ijNLQ72fFwcS78x3kPxMM2xQ-rflMBVvsgCYGAeIbTHTZIH9OBKs5m1ov6fOw-JHo7u4YJjEWCYaLIb4qVxzB1R8Rg-z-Q1dmT9l2URLTmM3SwOzPB8mk'
     }
   ];
@@ -159,7 +157,7 @@
     let count = 0;
     for (const item of state.cart) {
       const p = getProduct(item.id);
-      if (!p || !p.id || (PRODUCTS.length > 0 && p.price <= 0)) continue;
+      if (!p || !p.id || p.price <= 0) continue;
       const unitPrice = item.customPrice != null ? item.customPrice : p.price;
       subtotal += unitPrice * item.qty;
       count += item.qty;
@@ -207,7 +205,6 @@
         plate: 'PE-' + Math.floor(1000 + Math.random() * 8999),
         vin: 'OEM-' + Math.random().toString(36).substring(2, 10).toUpperCase(),
         odometer: 8500,
-        compatibleCount: model.includes('NS200') ? 210 : 148,
         image: DEFAULT_GARAGE[0].image
       };
       state.garageBikes.push(found);
@@ -420,7 +417,7 @@
             <img src="${b.image}" alt="${b.model}" class="w-12 h-12 rounded-lg object-cover shrink-0"/>
             <div class="min-w-0">
               <div class="font-headline-sm text-on-surface font-bold truncate">${b.brand} ${b.model} (${b.year})</div>
-              <div class="font-data-mono text-xs text-on-surface-variant truncate">${b.displacement} · ${b.compatibleCount} piezas</div>
+              <div class="font-data-mono text-xs text-on-surface-variant truncate">${b.displacement} · ${PRODUCTS.filter(product => isProductCompatible(product, b)).length} repuestos</div>
             </div>
           </div>
           <span class="px-2 py-0.5 rounded text-[11px] font-bold ${isAct ? 'bg-tertiary text-on-tertiary' : 'bg-surface-container-high text-on-surface'}">${isAct ? 'Activa' : 'Activar'}</span>
@@ -465,27 +462,7 @@
       window.location.href = 'catalogo.html?cat=todos';
       return;
     }
-    const lower = q.toLowerCase();
-    const hits = PRODUCTS.filter(p =>
-      p.title.toLowerCase().includes(lower) ||
-      p.shortTitle.toLowerCase().includes(lower) ||
-      p.brand.toLowerCase().includes(lower) ||
-      p.oem.toLowerCase().includes(lower) ||
-      p.sku.toLowerCase().includes(lower) ||
-      p.category.toLowerCase().includes(lower) ||
-      p.compatModels.some(m => m.toLowerCase().includes(lower)) ||
-      (lower.includes('freno') && p.category === 'frenos') ||
-      (lower.includes('pastilla') && p.category === 'frenos') ||
-      (lower.includes('cadena') && p.category === 'transmision') ||
-      (lower.includes('arrastre') && p.category === 'transmision') ||
-      (lower.includes('aceite') && p.category === 'lubricantes') ||
-      (lower.includes('filtro') && p.category === 'filtros')
-    );
-    if (hits.length === 0 || lower.includes('xyz') || lower.includes('carbono')) {
-      window.location.href = `busqueda.html?q=${encodeURIComponent(q)}`;
-    } else {
-      window.location.href = `catalogo.html?q=${encodeURIComponent(q)}`;
-    }
+    window.location.href = `catalogo.html?q=${encodeURIComponent(q)}`;
   }
 
   /* ========================================================================
@@ -737,7 +714,7 @@
           } else if (t.includes('Ver repuestos compatibles')) {
             btn.addEventListener('click', () => {
               setActiveBikeBySpec(selBrand.value, selModel.value, selYear.value, selVersion?.value);
-              window.location.href = 'catalogo.html?cat=frenos';
+              window.location.href = 'catalogo.html?cat=todos&compat=1';
             });
           }
         });
@@ -755,63 +732,6 @@
         else if (txt.includes('Electricidad')) a.href = 'catalogo.html?cat=electricidad';
         else if (txt.includes('Suspensión')) a.href = 'catalogo.html?cat=suspension';
         else if (txt.includes('Lubricantes')) a.href = 'catalogo.html?cat=lubricantes';
-      });
-
-      const recProductIds = ['nissin-cb190r', 'kit-arrastre-did', 'motul-7100', 'filtro-aire-honda'];
-      const recGrid = dMain.querySelector('section:nth-of-type(3) .grid.grid-cols-1');
-      if (recGrid) {
-        [...recGrid.children].forEach((card, idx) => {
-          const pid = recProductIds[idx] || 'nissin-cb190r';
-          const prod = getProduct(pid);
-          const priceEl = card.querySelector('.font-headline-md.font-bold');
-          if (priceEl && prod) priceEl.textContent = `S/ ${prod.price.toFixed(2)}`;
-          const stockEl = card.querySelector('.font-data-mono .font-bold, .text-tertiary.font-bold');
-          if (stockEl && prod) {
-            stockEl.textContent = prod.stock <= 0 ? 'Agotado' : `Stock: ${prod.stock} u.`;
-            stockEl.classList.toggle('text-[#ff5449]', prod.stock <= 0);
-            stockEl.classList.toggle('text-[#FDB813]', prod.stock > 0);
-          }
-          const imgBox = card.querySelector('.h-48');
-          const titleEl = card.querySelector('h3');
-          [imgBox, titleEl].forEach(el => {
-            if (el) {
-              el.style.cursor = 'pointer';
-              el.addEventListener('click', () => { window.location.href = `detalle.html?id=${pid}`; });
-            }
-          });
-          card.querySelectorAll('button').forEach(b => {
-            const bt = b.textContent.trim();
-            if (bt.includes('Ficha')) b.addEventListener('click', () => { window.location.href = `detalle.html?id=${pid}`; });
-            else if (bt.includes('Agregar')) {
-              if (prod && prod.stock <= 0) {
-                b.disabled = true;
-                b.className = 'w-full py-2 bg-surface-container-high text-outline rounded font-label-md text-label-md flex items-center justify-center gap-1 cursor-not-allowed';
-                b.textContent = 'Agotado';
-              } else {
-                b.addEventListener('click', () => addToCart(pid, 1));
-              }
-            }
-          });
-        });
-      }
-
-      dMain.querySelectorAll('button').forEach(b => {
-        const bt = b.textContent.trim();
-        if (bt.includes('Ver Kit de Afinamiento')) {
-          b.addEventListener('click', () => { window.location.href = 'detalle.html?id=kit-afinamiento-10k'; });
-        } else if (bt.includes('Descargar Tarifario PDF')) {
-          b.addEventListener('click', () => {
-            openInfoModal('Tarifario Mayorista Talleres 2026 · H&J Motors', `
-              <p class="text-sm">Lista referencial con precios preferenciales para talleres afiliados (IGV incluido):</p>
-              <table class="w-full text-xs font-data-mono border border-white/10">
-                <thead class="bg-surface-container-high"><tr><th class="p-2 text-left">Código OEM</th><th class="p-2 text-left">Repuesto</th><th class="p-2 text-right">Precio Taller</th></tr></thead>
-                <tbody class="divide-y divide-white/10">
-                  ${PRODUCTS.slice(0, 8).map(p => `<tr><td class="p-2">${p.oem}</td><td class="p-2">${p.shortTitle}</td><td class="p-2 text-right font-bold">S/ ${p.price.toFixed(2)}</td></tr>`).join('')}
-                </tbody>
-              </table>
-            `, true);
-          });
-        }
       });
     }
 
@@ -837,7 +757,7 @@
       mMain.querySelectorAll('button').forEach(b => {
         const bt = b.textContent.replace(/\s+/g, ' ').trim();
         if (bt.includes('Placa')) b.addEventListener('click', openBikeModal);
-        else if (bt.includes('Ver repuestos compatibles')) b.addEventListener('click', () => { window.location.href = 'catalogo.html?cat=frenos'; });
+        else if (bt.includes('Ver repuestos compatibles')) b.addEventListener('click', () => { window.location.href = 'catalogo.html?cat=todos&compat=1'; });
       });
 
       // Mobile 4-step tiles open bike selector and update on close
@@ -872,40 +792,6 @@
         }
       });
 
-      const mProductIds = ['nissin-cb190r', 'kit-arrastre-did', 'motul-7100'];
-      const mCarousel = mMain.querySelector('.snap-x.snap-mandatory');
-      if (mCarousel) {
-        [...mCarousel.children].forEach((card, idx) => {
-          const pid = mProductIds[idx] || 'nissin-cb190r';
-          const prod = getProduct(pid);
-          const mPriceEl = card.querySelector('.font-headline-sm.font-bold.text-on-surface');
-          if (mPriceEl && prod) mPriceEl.textContent = `S/ ${prod.price.toFixed(2)}`;
-          const mStockEl = card.querySelector('.text-tertiary.font-bold');
-          if (mStockEl && prod) {
-            mStockEl.textContent = prod.stock <= 0 ? 'Agotado' : `En Stock (${prod.stock})`;
-            mStockEl.classList.toggle('text-error', prod.stock <= 0);
-            mStockEl.classList.toggle('text-tertiary', prod.stock > 0);
-          }
-          const imgBox = card.querySelector('img');
-          const titleEl = card.querySelector('h3');
-          [imgBox, titleEl].forEach(el => {
-            if (el) {
-              el.style.cursor = 'pointer';
-              el.addEventListener('click', () => { window.location.href = `detalle.html?id=${pid}`; });
-            }
-          });
-          const btn = card.querySelector('button');
-          if (btn) {
-            if (prod && prod.stock <= 0) {
-              btn.disabled = true;
-              btn.className = 'w-full bg-surface-container-high text-outline py-2 px-space-xs rounded-lg font-label-md text-label-md font-bold flex items-center justify-center gap-1 cursor-not-allowed';
-              btn.textContent = 'Agotado';
-            } else {
-              btn.addEventListener('click', () => addToCart(pid, 1));
-            }
-          }
-        });
-      }
     }
   }
 
@@ -914,7 +800,7 @@
      ======================================================================== */
   function initCatalogoPage() {
     let params = new URLSearchParams(window.location.search);
-    let activeCat = (params.get('cat') || 'frenos').toLowerCase();
+    let activeCat = (params.get('cat') || 'todos').toLowerCase();
     let searchQuery = (params.get('q') || '').trim();
 
     const pathByCat = {
@@ -965,9 +851,14 @@
       brands: new Set(),
       subsystems: new Set(),
       maxPrice: dynamicMaxPrice,
-      onlyCompat: true,
+      onlyCompat: params.get('compat') === '1',
       sort: 'rec'
     };
+
+    function emptyCatalogMessage() {
+      if (window.__HJ_CATALOG_UNAVAILABLE) return 'No pudimos cargar el catálogo. Vuelve a intentar.';
+      return PRODUCTS.length === 0 ? 'Aún no hay repuestos publicados' : 'No hay repuestos con los filtros actuales';
+    }
 
     function getFilteredProducts() {
       const bike = getActiveBike();
@@ -1026,8 +917,7 @@
         gridContainer.innerHTML = `
           <div class="col-span-full bg-[#231f1e] border border-[#524343] rounded-xl p-space-xl text-center space-y-4">
             <span class="material-symbols-outlined text-[48px] text-[#ae8882]">search_off</span>
-            <h3 class="font-headline-md text-white uppercase">No hay repuestos con los filtros actuales</h3>
-            <p class="text-[#c9bebc]">Prueba limpiando los filtros o verificando en el catálogo completo.</p>
+            <h3 class="font-headline-md text-white uppercase">${emptyCatalogMessage()}</h3>
             <a href="busqueda.html?q=${encodeURIComponent(searchQuery || 'sin-resultados')}" class="inline-flex items-center gap-2 px-5 py-2.5 bg-[#d31010] hover:bg-[#ff5449] text-white rounded-lg font-label-md font-bold transition-colors">Ir a Asistencia Técnica / Sin Resultados</a>
           </div>`;
         return;
@@ -1102,7 +992,7 @@
         listContainer.innerHTML = `
           <div class="bg-surface-container-lowest rounded-xl p-6 text-center space-y-3 shadow-sm">
             <span class="material-symbols-outlined text-[40px] text-outline">search_off</span>
-            <h3 class="font-headline-sm text-on-surface uppercase">Sin resultados con los filtros</h3>
+            <h3 class="font-headline-sm text-on-surface uppercase">${emptyCatalogMessage()}</h3>
             <a href="busqueda.html?q=${encodeURIComponent(searchQuery || 'sin-resultados')}" class="inline-flex items-center justify-center px-4 py-2 bg-primary text-on-primary rounded-lg text-xs font-bold">Ir a Asistencia Técnica</a>
           </div>`;
         return;
@@ -1165,6 +1055,7 @@
       const aside = dShell.querySelector('aside');
       if (aside) {
         const compatToggle = aside.querySelector('input[type="checkbox"]');
+        if (compatToggle) compatToggle.checked = filterState.onlyCompat;
         compatToggle?.addEventListener('change', () => {
           filterState.onlyCompat = compatToggle.checked;
           dShell.dataset.renderedDyn = '1';
@@ -1286,8 +1177,8 @@
           }
           searchQuery = '';
           if (catSearch) catSearch.value = '';
-          dShell.querySelectorAll('aside input[type="checkbox"]').forEach(cb => { cb.checked = cb === dShell.querySelector('aside input[type="checkbox"]'); });
-          filterState.onlyCompat = true;
+          dShell.querySelectorAll('aside input[type="checkbox"]').forEach(cb => { cb.checked = false; });
+          filterState.onlyCompat = false;
           applyAxisBtnStyles();
           switchCatalogCategory('todos', 'catalogo.html?cat=todos');
         });
@@ -1297,8 +1188,7 @@
         else if (t.includes('Validar OEM Directo')) {
           btn.addEventListener('click', () => {
             const val = (btn.closest('form')?.querySelector('input')?.value || '').trim();
-            if (!val || val.includes('06455')) window.location.href = 'detalle.html?id=nissin-cb190r';
-            else handleSearchQuery(val);
+            handleSearchQuery(val);
           });
         }
       });
@@ -1308,14 +1198,19 @@
     const mShell = document.getElementById('mobile-shell');
     if (mShell) {
       const mSwitch = mShell.querySelector('[role="switch"]');
+      const syncMobileCompatibility = () => {
+        if (!mSwitch) return;
+        const checked = filterState.onlyCompat;
+        mSwitch.setAttribute('aria-checked', String(checked));
+        mSwitch.classList.toggle('bg-primary', checked);
+        mSwitch.classList.toggle('justify-end', checked);
+        mSwitch.classList.toggle('bg-surface-variant', !checked);
+        mSwitch.classList.toggle('justify-start', !checked);
+      };
+      syncMobileCompatibility();
       mSwitch?.addEventListener('click', () => {
-        const isChecked = mSwitch.getAttribute('aria-checked') === 'true';
-        mSwitch.setAttribute('aria-checked', (!isChecked).toString());
-        mSwitch.classList.toggle('bg-primary', !isChecked);
-        mSwitch.classList.toggle('justify-end', !isChecked);
-        mSwitch.classList.toggle('bg-surface-variant', isChecked);
-        mSwitch.classList.toggle('justify-start', isChecked);
-        filterState.onlyCompat = !isChecked;
+        filterState.onlyCompat = !filterState.onlyCompat;
+        syncMobileCompatibility();
         mShell.dataset.renderedDyn = '1';
         renderMobileCatalog();
       });
@@ -1405,8 +1300,21 @@
      ======================================================================== */
   function initDetallePage() {
     const params = new URLSearchParams(window.location.search);
-    const pid = params.get('id') || 'nissin-cb190r';
-    const prod = getProduct(pid);
+    const pid = params.get('id');
+    const prod = pid ? PRODUCTS.find(product => product.id === pid) : PRODUCTS[0];
+    if (!prod) {
+      const message = window.__HJ_CATALOG_UNAVAILABLE
+        ? 'No pudimos cargar el repuesto. Vuelve a intentar.'
+        : 'Este repuesto no está disponible en el catálogo.';
+      document.querySelectorAll('#desktop-shell main, #mobile-shell main').forEach(main => {
+        main.innerHTML = `
+          <section class="p-8 text-center space-y-4">
+            <h1 class="font-bold text-xl">${message}</h1>
+            <a class="underline" href="catalogo.html?cat=todos">Volver al catálogo</a>
+          </section>`;
+      });
+      return;
+    }
     let dQty = 1;
     let mQty = 1;
 

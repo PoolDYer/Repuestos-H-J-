@@ -16,5 +16,5 @@
       "@frontend/*": ["src/frontend/*"]
     }
   },
-  "include": ["src/**/*.ts", "prisma/**/*.ts", "tests/**/*.ts"]
+  "include": ["src/**/*.ts", "api/**/*.ts", "prisma/**/*.ts", "tests/**/*.ts"]
 }

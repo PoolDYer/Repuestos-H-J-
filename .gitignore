@@ -16,3 +16,5 @@ dist/
 /inventariofisico/
 /outputs/
 /REPORTE_INVENTARIO_ADMINISTRATIVO.md
+
+/.vercel/

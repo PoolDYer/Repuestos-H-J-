@@ -1,6 +1,19 @@
+import path from 'node:path';
 import { Prisma, PrismaClient } from '@prisma/client';
 
-export const prisma = new PrismaClient();
+function getVercelDatabaseUrl(): string | undefined {
+  const value = process.env.DATABASE_URL;
+  if (!process.env.VERCEL || !value || !/^postgres(?:ql)?:/.test(value)) return undefined;
+  const url = new URL(value);
+  // Prisma's relative certificate paths depend on where the generated client is bundled.
+  if (url.searchParams.get('sslcert') === 'supabase-root.crt') {
+    url.searchParams.set('sslcert', path.resolve('prisma', 'supabase-root.crt'));
+  }
+  return url.toString();
+}
+
+const vercelDatabaseUrl = getVercelDatabaseUrl();
+export const prisma = new PrismaClient(vercelDatabaseUrl ? { datasourceUrl: vercelDatabaseUrl } : undefined);
 
 export interface AuditRecordInput {
   actorUserId?: string | null;

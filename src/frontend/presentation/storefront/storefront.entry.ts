@@ -16,6 +16,7 @@ declare global {
       settings: Awaited<ReturnType<typeof publicApi.getSettings>>;
     };
     __hjBootstrapReady?: Promise<boolean>;
+    __HJ_CATALOG_UNAVAILABLE?: boolean;
   }
 }
 
@@ -52,6 +53,10 @@ window.__hjBootstrapReady = (async (): Promise<boolean> => {
       publicApi.listBikes(),
       publicApi.getSettings(),
     ]);
+    if (!Array.isArray(parts) || !Array.isArray(bikes) || !settings) {
+      throw new Error('La respuesta de la API pública está incompleta.');
+    }
+    window.__HJ_CATALOG_UNAVAILABLE = false;
     const fresh = { parts, bikes, settings };
     const prevJson = initialCached ? JSON.stringify(initialCached) : '';
     const nextJson = JSON.stringify(fresh);
@@ -61,6 +66,7 @@ window.__hjBootstrapReady = (async (): Promise<boolean> => {
     } catch { }
     return prevJson !== nextJson;
   } catch (err) {
+    window.__HJ_CATALOG_UNAVAILABLE = true;
     console.error('[H&J Storefront] Error cargando catálogo público:', err);
     if (!window.__HJ_BOOTSTRAP) {
       window.__HJ_BOOTSTRAP = {
@@ -81,6 +87,6 @@ window.__hjBootstrapReady = (async (): Promise<boolean> => {
       };
       return true;
     }
-    return false;
+    return true;
   }
 })();

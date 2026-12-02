@@ -25,7 +25,9 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
   try {
     data = text ? JSON.parse(text) : {};
   } catch {
-    data = {};
+    if (res.ok) {
+      throw new ApiRequestError('El servidor devolvió una respuesta inesperada.', res.status);
+    }
   }
   if (!res.ok) {
     throw new ApiRequestError(
