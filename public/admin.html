@@ -33,12 +33,23 @@
   <link rel="icon" type="image/png" href="assets/logo.png"/>
   <style>html,body{background-color:#161212;color:#ede0df;}.bg-surface-container-lowest{border:1px solid rgba(82,67,67,0.55);}</style>
   <style>html{overflow-y:scroll;scrollbar-gutter:stable;}</style>
+  <style>
+    @media (min-width: 1024px) {
+      #a-sidebar {
+        position: sticky;
+        top: 0;
+        align-self: flex-start;
+        height: 100vh;
+        height: 100dvh;
+      }
+    }
+  </style>
 </head>
 <body class="bg-surface font-body text-on-surface antialiased min-h-screen flex flex-col lg:flex-row">
   <!-- Sidebar Desktop / Topbar Mobile -->
-  <aside class="lg:w-64 bg-inverse-surface text-inverse-on-surface shrink-0 flex flex-col justify-between">
-    <div>
-      <div class="p-4 flex items-center justify-between lg:border-b lg:border-[#524343]/60">
+  <aside id="a-sidebar" class="lg:w-64 bg-inverse-surface text-inverse-on-surface shrink-0 flex flex-col justify-between">
+    <div class="lg:flex lg:min-h-0 lg:flex-1 lg:flex-col">
+      <div class="p-4 flex shrink-0 items-center justify-between lg:border-b lg:border-[#524343]/60">
         <a href="index.html" class="flex items-center gap-2.5">
           <img src="assets/logo.png" alt="H&J Motors" class="h-12 w-auto object-contain shrink-0"/>
           <div>
@@ -49,7 +60,7 @@
         <button id="a-mobile-menu-btn" type="button" class="lg:hidden p-2 rounded-lg bg-white/10"><span class="material-symbols-outlined">menu</span></button>
       </div>
 
-      <nav id="a-nav-menu" class="hidden lg:flex flex-col p-3 space-y-1">
+      <nav id="a-nav-menu" class="hidden lg:flex flex-col p-3 space-y-1 lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain">
         <button data-atab="dashboard" class="a-tab-btn w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-xs font-bold bg-primary-container text-white text-left">
           <span class="material-symbols-outlined text-[18px]">dashboard</span> Dashboard &amp; KPIs
         </button>
@@ -80,7 +91,7 @@
       </nav>
     </div>
 
-    <div class="p-4 border-t border-[#524343]/60 space-y-2 text-xs hidden lg:block">
+    <div class="p-4 border-t border-[#524343]/60 space-y-2 text-xs hidden shrink-0 lg:block">
       <div id="a-user-label" class="font-semibold text-white truncate">Administrador</div>
       <div class="flex gap-2">
         <a href="vendedor.html" class="flex-1 py-2 px-2 rounded bg-white/10 hover:bg-white/20 text-center font-bold">Modo Vendedor</a>
