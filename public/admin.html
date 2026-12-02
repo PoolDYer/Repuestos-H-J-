@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html class="dark" lang="es">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"/>
+  <title>Panel de Administración | Tienda de Repuestos H&amp;J Motors</title>
+  <link href="https://fonts.googleapis.com" rel="preconnect"/>
+  <link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet"/>
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet"/>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            "primary": "#d31010", "primary-container": "#b00d0d", "primary-fixed": "#3b1212", "on-primary": "#ffffff", "on-primary-fixed": "#ffdad5",
+            "secondary": "#FDB813", "secondary-container": "#ffbb1e", "on-secondary": "#271900", "on-secondary-container": "#271900", "secondary-fixed": "#412d00", "secondary-fixed-dim": "#FDB813", "on-secondary-fixed": "#ffd07c",
+            "tertiary": "#4ade80", "tertiary-container": "#2b7245", "tertiary-fixed": "#16271c", "on-tertiary": "#041b0d", "on-tertiary-fixed": "#b7f7ce", "on-tertiary-fixed-variant": "#86efac",
+            "background": "#161212", "surface": "#161212", "surface-container-low": "#1a1616",
+            "surface-container": "#221e1e", "surface-container-high": "#2d2828", "surface-container-highest": "#383232", "surface-container-lowest": "#110d0d",
+            "on-surface": "#ede0df", "on-surface-variant": "#d7c1c0", "outline": "#ae8882", "outline-variant": "#524343",
+            "inverse-surface": "#110d0d", "inverse-on-surface": "#edeef0", "error": "#ff5449", "error-container": "#3b1212", "on-error-container": "#ffc2bf"
+          },
+          fontFamily: {
+            "headline": ["Barlow Condensed", "sans-serif"],
+            "body": ["Inter", "sans-serif"]
+          }
+        }
+      }
+    };
+  </script>
+  <link rel="icon" type="image/png" href="assets/logo.png"/>
+  <style>html,body{background-color:#161212;color:#ede0df;}.bg-surface-container-lowest{border:1px solid rgba(82,67,67,0.55);}</style>
+  <style>html{overflow-y:scroll;scrollbar-gutter:stable;}</style>
+</head>
+<body class="bg-surface font-body text-on-surface antialiased min-h-screen flex flex-col lg:flex-row">
+  <!-- Sidebar Desktop / Topbar Mobile -->
+  <aside class="lg:w-64 bg-inverse-surface text-inverse-on-surface shrink-0 flex flex-col justify-between">
+    <div>
+      <div class="p-4 flex items-center justify-between lg:border-b lg:border-[#524343]/60">
+        <a href="index.html" class="flex items-center gap-2.5">
+          <img src="assets/logo.png" alt="H&J Motors" class="h-12 w-auto object-contain shrink-0"/>
+          <div>
+            <div class="font-headline text-xl font-bold text-white uppercase leading-none">H&amp;J MOTORS</div>
+            <div class="text-[10px] font-semibold text-secondary-container uppercase tracking-widest">Panel Administrador</div>
+          </div>
+        </a>
+        <button id="a-mobile-menu-btn" type="button" class="lg:hidden p-2 rounded-lg bg-white/10"><span class="material-symbols-outlined">menu</span></button>
+      </div>
+
+      <nav id="a-nav-menu" class="hidden lg:flex flex-col p-3 space-y-1">
+        <button data-atab="dashboard" class="a-tab-btn w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-xs font-bold bg-primary-container text-white text-left">
+          <span class="material-symbols-outlined text-[18px]">dashboard</span> Dashboard &amp; KPIs
+        </button>
+        <button data-atab="catalog" class="a-tab-btn w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-xs font-semibold text-inverse-on-surface/80 hover:bg-white/10 text-left">
+          <span class="material-symbols-outlined text-[18px]">category</span> Catálogo &amp; Motos
+        </button>
+        <button data-atab="inventory" class="a-tab-btn w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-xs font-semibold text-inverse-on-surface/80 hover:bg-white/10 text-left">
+          <span class="material-symbols-outlined text-[18px]">warehouse</span> Inventario &amp; Kardex
+        </button>
+        <button data-atab="sales" class="a-tab-btn w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-xs font-semibold text-inverse-on-surface/80 hover:bg-white/10 text-left">
+          <span class="material-symbols-outlined text-[18px]">point_of_sale</span> Registro de Ventas
+        </button>
+        <button data-atab="services" class="a-tab-btn w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-xs font-semibold text-inverse-on-surface/80 hover:bg-white/10 text-left">
+          <span class="material-symbols-outlined text-[18px]">build</span> Servicio
+        </button>
+        <button data-atab="reports" class="a-tab-btn w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-xs font-semibold text-inverse-on-surface/80 hover:bg-white/10 text-left">
+          <span class="material-symbols-outlined text-[18px]">analytics</span> Reportes
+        </button>
+        <button data-atab="users" class="a-tab-btn w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-xs font-semibold text-inverse-on-surface/80 hover:bg-white/10 text-left">
+          <span class="material-symbols-outlined text-[18px]">group</span> Usuarios &amp; Roles
+        </button>
+        <button data-atab="settings" class="a-tab-btn w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-xs font-semibold text-inverse-on-surface/80 hover:bg-white/10 text-left">
+          <span class="material-symbols-outlined text-[18px]">settings</span> Config. H&amp;J / WhatsApp
+        </button>
+        <button data-atab="audit" class="a-tab-btn w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-xs font-semibold text-inverse-on-surface/80 hover:bg-white/10 text-left">
+          <span class="material-symbols-outlined text-[18px]">history</span> Auditoría del Sistema
+        </button>
+      </nav>
+    </div>
+
+    <div class="p-4 border-t border-[#524343]/60 space-y-2 text-xs hidden lg:block">
+      <div id="a-user-label" class="font-semibold text-white truncate">Administrador</div>
+      <div class="flex gap-2">
+        <a href="vendedor.html" class="flex-1 py-2 px-2 rounded bg-white/10 hover:bg-white/20 text-center font-bold">Modo Vendedor</a>
+        <button id="a-logout-btn" type="button" class="py-2 px-3 rounded bg-[#b91c1c] hover:bg-[#991b1b] text-white font-bold">Salir</button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Contenido Principal -->
+  <div class="flex-1 flex flex-col min-w-0">
+    <header class="bg-surface-container-lowest border-b border-[#524343]/60 px-4 sm:px-6 h-14 flex items-center justify-between">
+      <h1 id="a-section-title" class="font-headline text-2xl font-bold text-primary uppercase">Dashboard Ejecutivo · H&amp;J Motors</h1>
+      <div class="flex items-center gap-2">
+        <a href="vendedor.html" class="lg:hidden px-2.5 py-1.5 rounded bg-primary-fixed text-on-primary-fixed text-xs font-bold">POS Venta</a>
+        <a href="index.html" target="_blank" class="px-3 py-1.5 rounded-lg bg-surface-container-low hover:bg-surface-container text-xs font-semibold inline-flex items-center gap-1">
+          <span class="material-symbols-outlined text-[16px]">open_in_new</span> Ver Catálogo
+        </a>
+        <button id="a-logout-mobile" type="button" class="lg:hidden px-2.5 py-1.5 rounded bg-error-container text-on-error-container text-xs font-bold">Salir</button>
+      </div>
+    </header>
+
+    <main class="p-4 sm:p-6 space-y-6 flex-1 overflow-x-hidden">
+      <!-- 1. DASHBOARD -->
+      <section id="atab-dashboard" class="space-y-5">
+        <div id="a-kpi-grid" class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3"></div>
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <div class="lg:col-span-6 bg-surface-container-lowest rounded-xl border border-[#524343]/60 p-4 space-y-3">
+            <h2 class="font-headline text-xl font-bold uppercase text-on-surface">Top Repuestos Vendidos</h2>
+            <div id="a-top-parts" class="space-y-2 text-xs"></div>
+          </div>
+          <div class="lg:col-span-6 bg-surface-container-lowest rounded-xl border border-[#524343]/60 p-4 space-y-3">
+            <h2 class="font-headline text-xl font-bold uppercase text-on-surface">Alertas Críticas de Stock</h2>
+            <div id="a-low-stock" class="space-y-2 text-xs"></div>
+          </div>
+        </div>
+        <div class="bg-surface-container-lowest rounded-xl border border-[#524343]/60 p-4 space-y-3">
+          <h2 class="font-headline text-xl font-bold uppercase text-on-surface">Rendimiento por Operador (Vendedor / Admin)</h2>
+          <div id="a-seller-ranking" class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs"></div>
+        </div>
+      </section>
+
+      <!-- 2. CATÁLOGO & COMPATIBILIDADES -->
+      <section id="atab-catalog" class="hidden space-y-4">
+        <div class="bg-surface-container-lowest rounded-xl border border-[#524343]/60 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <input id="a-cat-search" type="search" placeholder="Buscar repuesto por nombre, SKU, OEM..." class="h-10 px-3 bg-surface-container-low rounded-lg text-xs flex-1 max-w-md"/>
+          <div class="flex flex-wrap gap-2">
+            <button id="a-btn-new-bike" type="button" class="px-3 py-2 rounded-lg bg-surface-container-high hover:bg-surface-container text-xs font-bold inline-flex items-center gap-1">
+              <span class="material-symbols-outlined text-[16px]">two_wheeler</span> + Modelo Moto
+            </button>
+            <button id="a-btn-new-part" type="button" class="px-4 py-2 rounded-lg bg-primary hover:bg-primary-container text-on-primary text-xs font-bold inline-flex items-center gap-1">
+              <span class="material-symbols-outlined text-[16px]">add</span> Nuevo Repuesto
+            </button>
+          </div>
+        </div>
+        <div id="a-cat-table" class="bg-surface-container-lowest rounded-xl border border-[#524343]/60 overflow-x-auto"></div>
+      </section>
+
+      <!-- 3. INVENTARIO & KARDEX -->
+      <section id="atab-inventory" class="hidden space-y-5">
+        <div class="bg-surface-container-lowest rounded-xl border border-[#524343]/60 p-4 space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <h2 class="font-headline text-xl font-bold uppercase text-on-surface">Existencias en Almacén</h2>
+            <div class="flex flex-wrap gap-2">
+              <input id="a-inv-search" type="search" placeholder="Filtrar SKU, estante..." class="h-10 px-3 bg-surface-container-low rounded-lg text-xs"/>
+              <select id="a-inv-status" class="h-10 px-3 bg-surface-container-low rounded-lg text-xs font-semibold">
+                <option value="">Todos los estados</option>
+                <option value="DISPONIBLE">Disponible</option>
+                <option value="STOCK_BAJO">Stock Bajo</option>
+                <option value="AGOTADO">Agotado</option>
+                <option value="INACTIVO">Inactivo</option>
+              </select>
+            </div>
+          </div>
+          <div id="a-inv-table" class="overflow-x-auto"></div>
+        </div>
+
+        <div class="bg-surface-container-lowest rounded-xl border border-[#524343]/60 p-4 space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2 class="font-headline text-xl font-bold uppercase text-on-surface">Kardex Histórico de Movimientos</h2>
+              <p class="text-xs text-outline">Registro inmutable de entradas, salidas por venta, anulaciones y ajustes.</p>
+            </div>
+            <div class="flex gap-2">
+              <select id="a-kardex-type" class="h-10 px-3 bg-surface-container-low rounded-lg text-xs font-semibold">
+                <option value="">Todos los tipos</option>
+                <option value="INGRESO_STOCK">INGRESO_STOCK</option>
+                <option value="SALIDA_VENTA">SALIDA_VENTA</option>
+                <option value="DEVOLUCION_ANULACION">DEVOLUCION_ANULACION</option>
+                <option value="AJUSTE_POSITIVO">AJUSTE_POSITIVO</option>
+                <option value="AJUSTE_NEGATIVO">AJUSTE_NEGATIVO</option>
+              </select>
+              <a href="/api/inventory/kardex/export" class="h-10 px-4 rounded-lg bg-tertiary text-on-tertiary text-xs font-bold inline-flex items-center gap-1">
+                <span class="material-symbols-outlined text-[16px]">download</span> Exportar CSV
+              </a>
+            </div>
+          </div>
+          <div id="a-kardex-table" class="overflow-x-auto"></div>
+        </div>
+      </section>
+
+      <!-- 4. VENTAS -->
+      <section id="atab-sales" class="hidden space-y-4">
+        <div class="bg-surface-container-lowest rounded-xl border border-[#524343]/60 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="flex flex-wrap gap-2 flex-1">
+            <input id="a-sales-search" type="search" placeholder="Buscar VTA, cliente, vendedor, SKU..." class="h-10 px-3 bg-surface-container-low rounded-lg text-xs flex-1 max-w-sm"/>
+            <select id="a-sales-channel" class="h-10 px-3 bg-surface-container-low rounded-lg text-xs font-semibold">
+              <option value="">Todos los canales</option>
+              <option value="WHATSAPP">WhatsApp</option>
+              <option value="TIENDA">Tienda Física</option>
+            </select>
+          </div>
+          <a href="vendedor.html" class="px-4 py-2 rounded-lg bg-tertiary text-on-tertiary text-xs font-bold inline-flex items-center gap-1">
+            <span class="material-symbols-outlined text-[16px]">add_shopping_cart</span> Registrar Nueva Venta
+          </a>
+        </div>
+        <div id="a-sales-list" class="space-y-3"></div>
+      </section>
+
+      <!-- 4B. SERVICIO (CATÁLOGO ADMIN + REGISTRO DE SERVICIOS DE TALLER) -->
+      <section id="atab-services" class="hidden space-y-5"></section>
+
+      <!-- 4C. REPORTES FINANCIEROS (COMPRAS, VENTAS, GANANCIAS + CAJA FÍSICA Y YAPE) -->
+      <section id="atab-reports" class="hidden space-y-5"></section>
+
+      <!-- 5. USUARIOS & ROLES -->
+      <section id="atab-users" class="hidden space-y-4">
+        <div class="bg-surface-container-lowest rounded-xl border border-[#524343]/60 p-4 flex items-center justify-between">
+          <div>
+            <h2 class="font-headline text-xl font-bold uppercase text-on-surface">Personal Interno (Administrador &amp; Vendedor)</h2>
+            <p class="text-xs text-outline">Controla quién accede al sistema de ventas e inventario.</p>
+          </div>
+          <button id="a-btn-new-user" type="button" class="px-4 py-2 rounded-lg bg-primary text-on-primary text-xs font-bold inline-flex items-center gap-1">
+            <span class="material-symbols-outlined text-[16px]">person_add</span> Registrar Usuario
+          </button>
+        </div>
+        <div id="a-users-table" class="bg-surface-container-lowest rounded-xl border border-[#524343]/60 overflow-x-auto"></div>
+      </section>
+
+      <!-- 6. CONFIGURACIÓN H&J MOTORS -->
+      <section id="atab-settings" class="hidden bg-surface-container-lowest rounded-xl border border-[#524343]/60 p-5 space-y-4 max-w-4xl">
+        <h2 class="font-headline text-2xl font-bold uppercase text-primary">Configuración Tienda de Repuestos H&amp;J Motors</h2>
+        <form id="a-settings-form" class="space-y-4 text-xs">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div><label class="font-bold block mb-1 uppercase text-outline">Nombre Comercial</label><input id="set-storeName" type="text" class="w-full h-10 px-3 bg-surface-container-low rounded-lg"/></div>
+            <div><label class="font-bold block mb-1 uppercase text-outline">Dominio / Marca</label><input id="set-domainName" type="text" class="w-full h-10 px-3 bg-surface-container-low rounded-lg"/></div>
+            <div><label class="font-bold block mb-1 uppercase text-outline">URL Dominio</label><input id="set-domainUrl" type="text" class="w-full h-10 px-3 bg-surface-container-low rounded-lg"/></div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div><label class="font-bold block mb-1 uppercase text-outline">WhatsApp (solo dígitos, ej. 51917768616)</label><input id="set-waNumber" type="text" class="w-full h-10 px-3 bg-surface-container-low rounded-lg font-mono"/></div>
+            <div><label class="font-bold block mb-1 uppercase text-outline">WhatsApp Visible</label><input id="set-waDisplay" type="text" class="w-full h-10 px-3 bg-surface-container-low rounded-lg font-mono"/></div>
+            <div><label class="font-bold block mb-1 uppercase text-outline">RUC</label><input id="set-ruc" type="text" class="w-full h-10 px-3 bg-surface-container-low rounded-lg font-mono"/></div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div><label class="font-bold block mb-1 uppercase text-outline">Dirección de Tienda</label><input id="set-address" type="text" class="w-full h-10 px-3 bg-surface-container-low rounded-lg"/></div>
+            <div><label class="font-bold block mb-1 uppercase text-outline">Horarios de Atención</label><input id="set-hours" type="text" class="w-full h-10 px-3 bg-surface-container-low rounded-lg"/></div>
+          </div>
+          <div>
+            <label class="font-bold block mb-1 uppercase text-outline">Encabezado Plantilla Pedido WhatsApp</label>
+            <textarea id="set-waTemplate" rows="2" class="w-full p-3 bg-surface-container-low rounded-lg"></textarea>
+          </div>
+          <div>
+            <label class="font-bold block mb-1 uppercase text-outline">Cupones Activos (JSON: code, percent o fixed, active)</label>
+            <textarea id="set-coupons" rows="3" class="w-full p-3 bg-surface-container-low rounded-lg font-mono"></textarea>
+          </div>
+          <button type="submit" class="px-6 py-3 rounded-xl bg-primary text-on-primary font-bold uppercase tracking-wider">Guardar Configuración Global</button>
+        </form>
+      </section>
+
+      <!-- 7. AUDITORÍA -->
+      <section id="atab-audit" class="hidden bg-surface-container-lowest rounded-xl border border-[#524343]/60 p-4 space-y-3">
+        <h2 class="font-headline text-xl font-bold uppercase text-on-surface">Bitácora de Auditoría</h2>
+        <div id="a-audit-table" class="overflow-x-auto"></div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Modal Dinámico Admin -->
+  <div id="a-modal" class="hidden fixed inset-0 z-50 bg-inverse-surface/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-surface-container-lowest rounded-2xl max-w-2xl w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
+      <div class="px-5 py-4 bg-surface-container-low flex items-center justify-between border-b border-[#524343]/60">
+        <h3 id="a-modal-title" class="font-headline text-xl font-bold uppercase text-primary">Modal</h3>
+        <button id="a-modal-close" type="button" class="p-1 rounded-full hover:bg-surface-container-high"><span class="material-symbols-outlined">close</span></button>
+      </div>
+      <div id="a-modal-body" class="p-5 overflow-y-auto space-y-3 text-xs"></div>
+    </div>
+  </div>
+
+  <div id="a-toast" class="hidden fixed bottom-5 right-5 z-50 bg-inverse-surface text-inverse-on-surface px-4 py-3 rounded-xl shadow-xl text-xs font-semibold"></div>
+
+  <script type="module" src="js/dist/admin.entry.js"></script>
+</body>
+</html>

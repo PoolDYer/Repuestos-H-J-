@@ -1,0 +1,17 @@
+# Dependencias y compilaciones
+node_modules/
+dist/
+
+# Configuración y bases locales
+.env
+.env.*
+!.env.example
+/prisma/*.db
+/prisma/*.db-*
+/prisma/*.sqlite
+/prisma/*.sqlite-*
+
+# Documentación y datos operativos locales
+/inventariofisico/
+/outputs/
+/REPORTE_INVENTARIO_ADMINISTRATIVO.md

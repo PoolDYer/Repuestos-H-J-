@@ -1,0 +1,279 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model StaffUser {
+  id           String   @id @default(cuid())
+  fullName     String
+  email        String   @unique
+  username     String   @unique
+  phone        String?
+  passwordHash String
+  role         String   @default("VENDEDOR") // ADMIN | VENDEDOR
+  status       String   @default("ACTIVO")   // ACTIVO | SUSPENDIDO
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  kardexMovements KardexMovement[]
+  sales           Sale[]           @relation("SellerSales")
+  voidedSales     Sale[]           @relation("VoidedSales")
+  purchases       PurchaseExpense[] @relation("UserPurchases")
+  serviceOrders   ServiceOrder[]    @relation("UserServiceOrders")
+  auditLogs       AuditLog[]
+
+  @@map("staff_users")
+}
+
+model BikeModel {
+  id           String   @id @default(cuid())
+  brand        String
+  model        String   @unique
+  yearsJson    String   @default("[]")
+  versionsJson String   @default("[]")
+  displacement String   @default("Estándar OEM")
+  imageUrl     String?
+  createdAt    DateTime @default(now())
+
+  compatibilities PartCompatibility[]
+
+  @@map("bike_models")
+}
+
+model Part {
+  id          String   @id
+  sku         String   @unique
+  oemCode     String
+  refCode     String?
+  ean         String?
+  brand       String
+  brandGroup  String
+  series      String?
+  title       String
+  shortTitle  String?
+  category    String
+  subsystem   String?
+  axis        String?
+  compound    String?
+  price       Float
+  oldPrice    Float?
+  costPrice   Float    @default(0)
+  description String
+  specsJson   String   @default("{}")
+  imageUrl    String
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  compatibilities PartCompatibility[]
+  inventory       InventoryItem?
+  kardexMovements KardexMovement[]
+  saleItems       SaleItem[]
+  purchaseExpenses PurchaseExpense[]
+
+  @@map("parts")
+}
+
+model PartCompatibility {
+  id          String    @id @default(cuid())
+  partId      String
+  bikeModelId String
+  part        Part      @relation(fields: [partId], references: [id], onDelete: Cascade)
+  bikeModel   BikeModel @relation(fields: [bikeModelId], references: [id], onDelete: Cascade)
+
+  @@unique([partId, bikeModelId])
+  @@map("part_compatibilities")
+}
+
+model InventoryItem {
+  id                String   @id @default(cuid())
+  partId            String   @unique
+  stockActual       Int      @default(0)
+  stockMinimo       Int      @default(3)
+  warehouseLocation String   @default("A-01")
+  updatedAt         DateTime @updatedAt
+
+  part Part @relation(fields: [partId], references: [id], onDelete: Cascade)
+
+  @@map("inventory_items")
+}
+
+model KardexMovement {
+  id          String   @id @default(cuid())
+  partId      String
+  userId      String?
+  saleId      String?
+  type        String   // INGRESO_STOCK | SALIDA_VENTA | DEVOLUCION_ANULACION | AJUSTE_POSITIVO | AJUSTE_NEGATIVO
+  qty         Int
+  stockBefore Int
+  stockAfter  Int
+  reason      String
+  createdAt   DateTime @default(now())
+
+  part Part       @relation(fields: [partId], references: [id], onDelete: Cascade)
+  user StaffUser? @relation(fields: [userId], references: [id], onDelete: SetNull)
+  sale Sale?      @relation(fields: [saleId], references: [id], onDelete: SetNull)
+
+  @@index([partId, createdAt])
+  @@map("kardex_movements")
+}
+
+model Sale {
+  id             String   @id @default(cuid())
+  saleCode       String   @unique
+  sellerId       String
+  channel        String   @default("WHATSAPP") // WHATSAPP | TIENDA
+  status         String   @default("REGISTRADA") // REGISTRADA | ENTREGADA | ANULADA
+  customerName   String
+  customerPhone  String?
+  customerBike   String?
+  paymentMethod  String   @default("YAPE") // YAPE | PLIN | EFECTIVO | TRANSFERENCIA | TARJETA
+  paymentRef     String?
+  digitalMethod  String?  // YAPE | PLIN | TRANSFERENCIA (complemento digital cuando paymentMethod=EFECTIVO)
+  digitalAmount  Float    @default(0)
+  docType        String   @default("NOTA_VENTA") // Campo histórico, fuera del registro de venta
+  docNumber      String?
+  shippingMethod String   @default("Retiro en Tienda H&J Motors")
+  shippingCost   Float    @default(0)
+  subtotal       Float
+  discount       Float    @default(0)
+  total          Float
+  notes          String?
+  voidReason     String?
+  voidedById     String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  seller          StaffUser        @relation("SellerSales", fields: [sellerId], references: [id])
+  voidedBy        StaffUser?       @relation("VoidedSales", fields: [voidedById], references: [id])
+  items           SaleItem[]
+  kardexMovements KardexMovement[]
+
+  @@index([createdAt, status])
+  @@map("sales")
+}
+
+model SaleItem {
+  id        String @id @default(cuid())
+  saleId    String
+  partId    String
+  partTitle String
+  sku       String
+  oemCode   String
+  qty       Int
+  unitPrice Float
+  costPrice Float
+  lineTotal Float
+
+  sale Sale @relation(fields: [saleId], references: [id], onDelete: Cascade)
+  part Part @relation(fields: [partId], references: [id])
+
+  @@map("sale_items")
+}
+
+model StoreSettings {
+  id                  String   @id @default("default")
+  storeName           String   @default("Tienda de Repuestos H&J Motors")
+  domainName          String   @default("Repuestos H&J")
+  domainUrl           String   @default("repuestoshj.pe")
+  whatsappNumber      String   @default("51917768616")
+  whatsappDisplay     String   @default("+51 917768616")
+  whatsappTemplate    String   @default("Hola *Tienda de Repuestos H&J Motors*, deseo realizar el siguiente pedido:")
+  address             String   @default("Av. Nicolás Arriola 1480, La Victoria, Lima")
+  ruc                 String   @default("20609845123")
+  hours               String   @default("Lun - Sáb: 8:30 am - 7:00 pm")
+  shippingRatesJson   String   @default("[]")
+  paymentAccountsJson String   @default("{}")
+  couponsJson         String   @default("[]")
+  updatedAt           DateTime @updatedAt
+
+  @@map("store_settings")
+}
+
+model AuditLog {
+  id          String   @id @default(cuid())
+  actorUserId String?
+  action      String
+  entity      String
+  entityId    String
+  detailsJson String   @default("{}")
+  createdAt   DateTime @default(now())
+
+  actor StaffUser? @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt, entity])
+  @@map("audit_logs")
+}
+
+model PurchaseExpense {
+  id            String   @id @default(cuid())
+  purchaseCode  String   @unique
+  userId        String
+  category      String   @default("MERCADERIA") // MERCADERIA | INSUMOS | HERRAMIENTAS | OPERATIVO
+  description   String
+  supplier      String?
+  documentRef   String?
+  partId        String?
+  qty           Int      @default(1)
+  unitCost      Float
+  totalCost     Float
+  paymentMethod String   @default("EFECTIVO") // EFECTIVO | YAPE
+  occurredAt    DateTime @default(now())
+  createdAt     DateTime @default(now())
+
+  user StaffUser @relation("UserPurchases", fields: [userId], references: [id])
+  part Part?     @relation(fields: [partId], references: [id], onDelete: SetNull)
+
+  @@index([occurredAt, paymentMethod])
+  @@map("purchase_expenses")
+}
+
+model ServiceCatalog {
+  id               String   @id @default(cuid())
+  code             String   @unique
+  name             String
+  category         String   @default("MANTENIMIENTO") // MANTENIMIENTO | REPARACION | DIAGNOSTICO | INSTALACION
+  description      String
+  basePrice        Float
+  estimatedMinutes Int      @default(45)
+  isActive         Boolean  @default(true)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  orders ServiceOrder[]
+
+  @@map("service_catalog")
+}
+
+model ServiceOrder {
+  id              String   @id @default(cuid())
+  orderCode       String   @unique
+  serviceId       String
+  serviceName     String
+  serviceCategory String
+  performerId     String
+  customerName    String
+  customerPhone   String?
+  customerBike    String?
+  paymentMethod   String   @default("EFECTIVO") // EFECTIVO | YAPE
+  paymentRef      String?
+  digitalMethod   String?  // YAPE | PLIN | TRANSFERENCIA (complemento digital cuando paymentMethod=EFECTIVO)
+  digitalAmount   Float    @default(0)
+  price           Float
+  discount        Float    @default(0)
+  total           Float
+  status          String   @default("COMPLETADO") // EN_PROCESO | COMPLETADO | ANULADO
+  notes           String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  service   ServiceCatalog @relation(fields: [serviceId], references: [id])
+  performer StaffUser      @relation("UserServiceOrders", fields: [performerId], references: [id])
+
+  @@index([createdAt, status])
+  @@map("service_orders")
+}
