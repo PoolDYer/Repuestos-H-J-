@@ -43,17 +43,29 @@
       BIKES_CATALOG = grouped;
     }
     if (Array.isArray(boot.parts)) {
-      PRODUCTS = boot.parts.map(p => ({
-        ...p,
-        oem: p.oemCode || p.oem || '',
-        ref: p.refCode || p.ref || p.sku,
-        shortTitle: p.shortTitle || p.title,
-        series: p.series || p.brand,
-        image: p.imageUrl || p.image || 'assets/logo.png',
-        compatModels: Array.isArray(p.compatModels) ? p.compatModels : []
-      }));
-
+      PRODUCTS = boot.parts.map(normalizeProduct);
     }
+  }
+
+  function normalizeProduct(part) {
+    return {
+      ...part,
+      oem: part.oemCode || part.oem || '',
+      ref: part.refCode || part.ref || part.sku,
+      shortTitle: part.shortTitle || part.title,
+      series: part.series || part.brand,
+      image: part.imageUrl || part.image || 'assets/logo.png',
+      compatModels: Array.isArray(part.compatModels) ? part.compatModels : []
+    };
+  }
+
+  function escapeHtml(value) {
+    const entities = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+    return String(value ?? '').replace(/[&<>"']/g, char => entities[char]);
+  }
+
+  function partDetailHref(id) {
+    return `detalle.html?${new URLSearchParams({ id })}`;
   }
 
   const DEFAULT_GARAGE = [
@@ -802,6 +814,9 @@
     let params = new URLSearchParams(window.location.search);
     let activeCat = (params.get('cat') || 'todos').toLowerCase();
     let searchQuery = (params.get('q') || '').trim();
+    const pageSize = 12;
+    const readPage = () => Math.max(1, Number.parseInt(params.get('pagina'), 10) || 1);
+    let currentPage = readPage();
 
     const pathByCat = {
       todos: 'catalogo-general',
@@ -818,7 +833,7 @@
     const catByPath = Object.fromEntries(Object.entries(pathByCat).map(([k, v]) => [v, k]));
 
     function syncCatalogNav() {
-      const activeDataPath = pathByCat[activeCat] || 'repuestos-frenos';
+      const activeDataPath = pathByCat[activeCat] || pathByCat.todos;
       document.querySelectorAll('#desktop-shell header nav a').forEach(a => {
         if (a.getAttribute('data-path') === activeDataPath) {
           a.className = 'px-space-md py-1.5 font-label-md text-label-md font-semibold whitespace-nowrap rounded-lg border transition-colors bg-primary-container text-white border-[#ff3d3d]/30';
@@ -833,12 +848,12 @@
 
     const catTitles = {
       todos: 'Catálogo Técnico Completo',
-      frenos: 'Pastillas de freno delanteras',
+      frenos: 'Frenos',
       transmision: 'Transmisión & Kits de Arrastre',
       filtros: 'Filtros & Kits de Mantenimiento',
-      motor: 'Motor & Discos de Embrague',
-      electricidad: 'Electricidad & Baterías 12V',
-      suspension: 'Suspensión & Retenes Showa',
+      motor: 'Motor y embrague',
+      electricidad: 'Electricidad y encendido',
+      suspension: 'Suspensión y dirección',
       lubricantes: 'Lubricantes Sintéticos & Químicos',
       accesorios: 'Accesorios & Equipamiento Taller',
       marcas: 'Repuestos OEM Multimarca'
@@ -850,6 +865,7 @@
       compounds: new Set(),
       brands: new Set(),
       subsystems: new Set(),
+      availability: new Set(),
       maxPrice: dynamicMaxPrice,
       onlyCompat: params.get('compat') === '1',
       sort: 'rec'
@@ -862,28 +878,54 @@
 
     function getFilteredProducts() {
       const bike = getActiveBike();
+      const normalized = value => String(value ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+      const term = normalized(searchQuery);
       let list = PRODUCTS.filter(p => {
-        if (activeCat !== 'todos' && activeCat !== 'marcas' && p.category !== activeCat) return false;
-        if (searchQuery) {
-          const lq = searchQuery.toLowerCase();
-          const match = p.title.toLowerCase().includes(lq) || p.shortTitle.toLowerCase().includes(lq) ||
-            p.brand.toLowerCase().includes(lq) || p.oem.toLowerCase().includes(lq) || p.category.toLowerCase().includes(lq);
-          if (!match) return false;
-        }
+        if (activeCat !== 'todos' && activeCat !== 'marcas' && p.category.toLowerCase() !== activeCat) return false;
+        if (term && ![p.title, p.shortTitle, p.brand, p.oem, p.sku, p.ref, p.ean, p.category, ...p.compatModels]
+          .some(field => normalized(field).includes(term))) return false;
         if (filterState.onlyCompat && bike && !isProductCompatible(p, bike)) return false;
         if (filterState.axis !== 'all' && p.axis !== filterState.axis) return false;
         if (filterState.compounds.size > 0 && !filterState.compounds.has(p.compound)) return false;
         if (filterState.brands.size > 0 && !filterState.brands.has(p.brandGroup)) return false;
         if (filterState.subsystems.size > 0 && !filterState.subsystems.has(p.subsystem)) return false;
+        if (filterState.availability.size > 0 && !filterState.availability.has(p.stock > 0 ? 'available' : 'sold-out')) return false;
         if (p.price > filterState.maxPrice) return false;
         return true;
       });
       if (filterState.sort === 'asc') list.sort((a, b) => a.price - b.price);
       else if (filterState.sort === 'desc') list.sort((a, b) => b.price - a.price);
+      else if (filterState.sort === 'stock') list.sort((a, b) => b.stock - a.stock);
       return list;
     }
 
-    function renderDesktopCatalog() {
+    function renderPagination(id, count, totalPages, first) {
+      const nav = document.getElementById(`${id}-catalog-pagination`);
+      const countLabel = document.getElementById(`${id}-catalog-count`);
+      if (countLabel) countLabel.textContent = count ? `${count} ${count === 1 ? 'repuesto' : 'repuestos'}` : '0 repuestos';
+      if (!nav) return;
+      nav.innerHTML = totalPages <= 1 ? '' : `
+        <span class="text-on-surface-variant">${first + 1}–${Math.min(first + pageSize, count)} de ${count}</span>
+        <div class="flex items-center gap-2">
+          <button type="button" data-catalog-step="-1" class="px-3 py-2 rounded-lg border border-outline-variant disabled:opacity-40" ${currentPage <= 1 ? 'disabled' : ''}>Anterior</button>
+          <span>Página ${currentPage} de ${totalPages}</span>
+          <button type="button" data-catalog-step="1" class="px-3 py-2 rounded-lg border border-outline-variant disabled:opacity-40" ${currentPage >= totalPages ? 'disabled' : ''}>Siguiente</button>
+        </div>`;
+    }
+
+    function renderCatalog() {
+      const products = getFilteredProducts();
+      const totalPages = Math.max(1, Math.ceil(products.length / pageSize));
+      currentPage = Math.min(currentPage, totalPages);
+      const first = (currentPage - 1) * pageSize;
+      const page = products.slice(first, first + pageSize);
+      renderDesktopCatalog(page);
+      renderMobileCatalog(page);
+      renderPagination('d', products.length, totalPages, first);
+      renderPagination('m', products.length, totalPages, first);
+    }
+
+    function renderDesktopCatalog(list) {
       const dShell = document.getElementById('desktop-shell');
       if (!dShell) return;
       const bike = getActiveBike();
@@ -899,8 +941,8 @@
       const h1 = dShell.querySelector('h1');
       if (h1) {
         h1.textContent = searchQuery
-          ? `Resultados "${searchQuery}" — ${bikeTitle}`
-          : `${catTitles[activeCat] || catTitles.frenos} — ${bikeTitle}`;
+          ? `Resultados "${searchQuery}"`
+          : catTitles[activeCat] || catTitles.todos;
       }
       const bcCat = document.getElementById('d-breadcrumb-cat');
       if (bcCat) bcCat.textContent = catTitles[activeCat] || 'Catálogo';
@@ -909,9 +951,6 @@
       if (!gridContainer) return;
 
       dShell.dataset.renderedDyn = '1';
-      const list = getFilteredProducts();
-      const countEl = dShell.querySelector('strong.text-on-surface');
-      if (countEl) countEl.textContent = list.length;
 
       if (list.length === 0) {
         gridContainer.innerHTML = `
@@ -924,35 +963,38 @@
       }
 
       gridContainer.innerHTML = list.map(p => {
-        const compat = isProductCompatible(p, bike);
+        const compat = !bike || !p.compatModels.length ? null : isProductCompatible(p, bike);
+        const fitment = compat === null ? 'Compatibilidad por confirmar' : `${compat ? 'Compatible' : 'No compatible'} con ${escapeHtml(bikeTitle)}`;
         const outOfStock = p.stock <= 0;
-        const canAdd = compat && !outOfStock;
-        const stockText = outOfStock ? 'Agotado' : p.stock <= (p.stockMinimo || 3) ? `Stock bajo: ${p.stock} u.` : `Stock: ${p.stock} u.`;
-        const stockCls = outOfStock ? 'text-[#ffb4ab] bg-[#93000a]/40 border border-[#ffb4ab]/30' : p.stock <= (p.stockMinimo || 3) ? 'text-[#FDB813] bg-[#332204] border border-[#FDB813]/30' : 'text-[#78e69b] bg-[#14321f] border border-[#2b7245]/40';
+        const canAdd = compat !== false && !outOfStock;
+        const detailHref = partDetailHref(p.id);
+        const lowStock = p.stockStatus === 'STOCK_BAJO';
+        const stockText = outOfStock ? 'Agotado' : lowStock ? `Stock bajo: ${p.stock} u.` : `Stock: ${p.stock} u.`;
+        const stockCls = outOfStock ? 'text-[#ffb4ab] bg-[#93000a]/40 border border-[#ffb4ab]/30' : lowStock ? 'text-[#FDB813] bg-[#332204] border border-[#FDB813]/30' : 'text-[#78e69b] bg-[#14321f] border border-[#2b7245]/40';
         return `
           <article class="bg-[#231f1e] border border-[#524343] rounded-xl shadow-sm hover:border-[#FDB813]/50 transition-all flex flex-col justify-between overflow-hidden relative group">
             <div class="p-space-md space-y-space-sm flex-1 flex flex-col">
               <div class="flex items-center justify-between gap-1">
-                <span class="font-label-sm text-label-sm font-bold uppercase tracking-wider text-white bg-[#d31010] px-2.5 py-0.5 rounded">${p.brand}</span>
+                <span class="font-label-sm text-label-sm font-bold uppercase tracking-wider text-white bg-[#d31010] px-2.5 py-0.5 rounded">${escapeHtml(p.brand)}</span>
                 <span class="font-data-mono text-[11px] ${stockCls} font-bold px-2 py-0.5 rounded">${stockText}</span>
               </div>
-              <a href="detalle.html?id=${p.id}" class="w-full h-48 bg-[#110d0d] border border-[#524343]/60 rounded-lg p-space-sm flex items-center justify-center overflow-hidden relative">
-                <img class="w-full h-full object-contain group-hover:scale-105 transition-transform duration-300" src="${p.image}" alt="${p.title}"/>
+              <a href="${detailHref}" class="w-full h-48 bg-[#110d0d] border border-[#524343]/60 rounded-lg p-space-sm flex items-center justify-center overflow-hidden relative">
+                <img class="w-full h-full object-contain group-hover:scale-105 transition-transform duration-300" loading="lazy" src="${escapeHtml(p.image)}" alt="${escapeHtml(p.title)}"/>
               </a>
               <div class="space-y-1">
-                <h3 class="font-headline-sm text-headline-sm text-white group-hover:text-[#FDB813] transition-colors leading-tight cursor-pointer" onclick="location.href='detalle.html?id=${p.id}'">${p.title}</h3>
+                <h3 class="font-headline-sm text-headline-sm text-white group-hover:text-[#FDB813] transition-colors leading-tight"><a href="${detailHref}">${escapeHtml(p.title)}</a></h3>
                 <div class="font-data-mono text-data-mono font-medium text-[#ae8882] flex items-center gap-1.5">
                   <span class="material-symbols-outlined text-[14px]">qr_code_2</span>
-                  <span>OEM: ${p.oem} | Ref: ${p.ref}</span>
+                  <span>OEM: ${escapeHtml(p.oem)} | Ref: ${escapeHtml(p.ref)}</span>
                 </div>
               </div>
-              <div class="${compat ? 'bg-[#14321f] text-[#78e69b] border border-[#2b7245]/50' : 'bg-[#3b1212] text-[#ffdad6] border border-[#93000a]/60'} p-2 rounded-lg flex items-start gap-2">
-                <span class="material-symbols-outlined text-[18px] ${compat ? 'text-[#4ade80]' : 'text-[#ffb4ab]'} mt-0.5">${compat ? 'check_circle' : 'cancel'}</span>
+              <div class="${compat === null ? 'bg-surface-container-high text-on-surface-variant' : compat ? 'bg-[#14321f] text-[#78e69b] border border-[#2b7245]/50' : 'bg-[#3b1212] text-[#ffdad6] border border-[#93000a]/60'} p-2 rounded-lg flex items-start gap-2">
+                <span class="material-symbols-outlined text-[18px] mt-0.5">${compat === null ? 'help' : compat ? 'check_circle' : 'cancel'}</span>
                 <div class="flex flex-col">
-                  <span class="font-label-sm text-label-sm font-bold leading-tight">${compat ? `✓ Compatible con ${bikeTitle}` : `✗ No compatible con ${bikeTitle}`}</span>
+                  <span class="font-label-sm text-label-sm font-bold leading-tight">${fitment}</span>
                 </div>
               </div>
-              <p class="font-body-sm text-body-sm text-[#c9bebc] flex-1">${p.description}</p>
+              <p class="font-body-sm text-body-sm text-[#c9bebc] flex-1">${escapeHtml(p.description)}</p>
             </div>
             <div class="p-space-md pt-0 bg-[#231f1e]">
               <div class="flex items-baseline justify-between pt-space-xs pb-space-sm border-t border-[#524343]/50">
@@ -960,11 +1002,11 @@
                   <span class="font-headline-md text-headline-md font-bold text-[#FDB813] leading-none">S/ ${p.price.toFixed(2)}</span>
                   <span class="font-label-sm text-[10px] text-[#ae8882] font-medium">Incluye IGV · Repuestos H&amp;J</span>
                 </div>
-                <a class="font-label-sm text-label-sm text-[#ffb4a9] hover:text-[#FDB813] hover:underline flex items-center gap-0.5" href="detalle.html?id=${p.id}">Ficha técnica <span class="material-symbols-outlined text-[14px]">arrow_forward</span></a>
+                <a class="font-label-sm text-label-sm text-[#ffb4a9] hover:text-[#FDB813] hover:underline flex items-center gap-0.5" href="${detailHref}">Ficha técnica <span class="material-symbols-outlined text-[14px]">arrow_forward</span></a>
               </div>
-              <button data-dyn-add="${p.id}" class="w-full h-11 ${canAdd ? 'bg-[#d31010] hover:bg-[#ff5449] text-white' : 'bg-[#2e2928] text-[#ae8882] border border-[#524343] cursor-not-allowed'} font-label-md text-label-md font-bold rounded-lg flex items-center justify-center gap-space-xs shadow-sm transition-colors" ${canAdd ? '' : 'disabled'} type="button">
+              <button data-dyn-add="${escapeHtml(p.id)}" class="w-full h-11 ${canAdd ? 'bg-[#d31010] hover:bg-[#ff5449] text-white' : 'bg-[#2e2928] text-[#ae8882] border border-[#524343] cursor-not-allowed'} font-label-md text-label-md font-bold rounded-lg flex items-center justify-center gap-space-xs shadow-sm transition-colors" ${canAdd ? '' : 'disabled'} type="button">
                 <span class="material-symbols-outlined text-[18px]">${canAdd ? 'add_shopping_cart' : outOfStock ? 'inventory_2' : 'lock'}</span>
-                ${outOfStock ? 'Sin Stock Disponible' : compat ? 'Agregar al carrito' : 'Incompatible con vehículo activo'}
+                ${outOfStock ? 'Sin Stock Disponible' : canAdd ? 'Agregar al carrito' : 'Incompatible con vehículo activo'}
               </button>
             </div>
           </article>`;
@@ -975,19 +1017,20 @@
       });
     }
 
-    function renderMobileCatalog() {
+    function renderMobileCatalog(list) {
       const mShell = document.getElementById('mobile-shell');
       if (!mShell) return;
       const bike = getActiveBike();
       const bikeTitle = bike ? `${bike.brand} ${bike.model} ${bike.year}` : 'Todas las motos';
       const bannerTitle = mShell.querySelector('.font-headline-sm.text-surface-bright');
       if (bannerTitle) bannerTitle.textContent = bikeTitle;
+      const title = document.getElementById('m-catalog-title');
+      if (title) title.textContent = searchQuery ? `Resultados "${searchQuery}"` : catTitles[activeCat] || catTitles.todos;
 
-      const listContainer = mShell.querySelector('section.px-gutter.pt-space-sm.flex.flex-col.gap-space-md');
+      const listContainer = document.getElementById('m-catalog-products');
       if (!listContainer) return;
 
       mShell.dataset.renderedDyn = '1';
-      const list = getFilteredProducts();
       if (list.length === 0) {
         listContainer.innerHTML = `
           <div class="bg-surface-container-lowest rounded-xl p-6 text-center space-y-3 shadow-sm">
@@ -998,23 +1041,25 @@
         return;
       }
       listContainer.innerHTML = list.map(p => {
-        const compat = isProductCompatible(p, bike);
+        const compat = !bike || !p.compatModels.length ? null : isProductCompatible(p, bike);
+        const fitment = compat === null ? 'Compatibilidad por confirmar' : `${compat ? 'Compatible' : 'No compatible'} con ${escapeHtml(bikeTitle)}`;
         const outOfStock = p.stock <= 0;
-        const canAdd = compat && !outOfStock;
+        const canAdd = compat !== false && !outOfStock;
+        const detailHref = partDetailHref(p.id);
         return `
           <article class="flex flex-col bg-surface-container-lowest rounded-xl p-space-sm shadow-md overflow-hidden">
             <div class="flex items-center justify-between pb-2">
-              <span class="px-2 py-0.5 rounded bg-secondary-fixed text-on-secondary-fixed-variant font-label-sm text-label-sm font-bold uppercase">${p.series}</span>
+              <span class="px-2 py-0.5 rounded bg-secondary-fixed text-on-secondary-fixed-variant font-label-sm text-label-sm font-bold uppercase">${escapeHtml(p.series)}</span>
               <span class="font-data-mono text-label-sm font-semibold ${outOfStock ? 'text-error' : 'text-tertiary'}">${outOfStock ? 'Agotado' : `Stock: ${p.stock} u.`}</span>
             </div>
             <div class="flex gap-space-sm">
-              <a href="detalle.html?id=${p.id}" class="relative w-28 h-28 shrink-0 rounded-lg bg-surface-container-low overflow-hidden flex items-center justify-center">
-                <img class="w-full h-full object-contain p-1" src="${p.image}" alt="${p.title}"/>
+              <a href="${detailHref}" class="relative w-28 h-28 shrink-0 rounded-lg bg-surface-container-low overflow-hidden flex items-center justify-center">
+                <img class="w-full h-full object-contain p-1" loading="lazy" src="${escapeHtml(p.image)}" alt="${escapeHtml(p.title)}"/>
               </a>
               <div class="flex flex-col justify-between flex-1 min-w-0">
                 <div>
-                  <span class="font-label-sm text-label-sm font-bold tracking-wider uppercase text-primary">${p.brand} · ${p.oem}</span>
-                  <h2 class="font-headline-sm text-headline-sm text-on-surface leading-tight mt-0.5 line-clamp-2 cursor-pointer" onclick="location.href='detalle.html?id=${p.id}'">${p.title}</h2>
+                  <span class="font-label-sm text-label-sm font-bold tracking-wider uppercase text-primary">${escapeHtml(p.brand)} · ${escapeHtml(p.oem)}</span>
+                  <h2 class="font-headline-sm text-headline-sm text-on-surface leading-tight mt-0.5 line-clamp-2"><a href="${detailHref}">${escapeHtml(p.title)}</a></h2>
                 </div>
                 <div class="flex items-baseline gap-1 mt-1.5">
                   <span class="font-headline-md text-headline-md font-bold text-secondary">S/ ${p.price.toFixed(2)}</span>
@@ -1022,15 +1067,15 @@
                 </div>
               </div>
             </div>
-            <div class="mt-space-sm p-2 rounded ${compat ? 'bg-tertiary-fixed/30 text-on-tertiary-fixed-variant' : 'bg-error-container/60 text-on-error-container'} flex items-center gap-1.5">
-              <span class="material-symbols-outlined text-[17px]">${compat ? 'check_circle' : 'error'}</span>
-              <p class="font-label-sm text-label-sm font-bold">${compat ? `100% Compatible con ${bikeTitle}` : `No compatible con ${bikeTitle}`}</p>
+            <div class="mt-space-sm p-2 rounded ${compat === null ? 'bg-surface-container-high text-on-surface-variant' : compat ? 'bg-tertiary-fixed/30 text-on-tertiary-fixed-variant' : 'bg-error-container/60 text-on-error-container'} flex items-center gap-1.5">
+              <span class="material-symbols-outlined text-[17px]">${compat === null ? 'help' : compat ? 'check_circle' : 'error'}</span>
+              <p class="font-label-sm text-label-sm font-bold">${fitment}</p>
             </div>
             <div class="mt-space-sm flex gap-2">
-              <a href="detalle.html?id=${p.id}" class="px-3 h-11 rounded bg-surface-container-high text-on-surface font-label-md font-bold flex items-center justify-center">Ficha</a>
-              <button data-mob-add="${p.id}" class="flex-1 h-11 rounded ${canAdd ? 'bg-primary text-on-primary' : 'bg-surface-container-high text-outline cursor-not-allowed'} font-label-md font-bold flex items-center justify-center gap-1.5" ${canAdd ? '' : 'disabled'} type="button">
+              <a href="${detailHref}" class="px-3 h-11 rounded bg-surface-container-high text-on-surface font-label-md font-bold flex items-center justify-center">Ficha</a>
+              <button data-mob-add="${escapeHtml(p.id)}" class="flex-1 h-11 rounded ${canAdd ? 'bg-primary text-on-primary' : 'bg-surface-container-high text-outline cursor-not-allowed'} font-label-md font-bold flex items-center justify-center gap-1.5" ${canAdd ? '' : 'disabled'} type="button">
                 <span class="material-symbols-outlined text-[18px]">${canAdd ? 'shopping_cart' : 'inventory_2'}</span>
-                <span>${outOfStock ? 'Agotado' : compat ? `Añadir · S/ ${p.price.toFixed(2)}` : 'Incompatible'}</span>
+                <span>${outOfStock ? 'Agotado' : canAdd ? `Añadir · S/ ${p.price.toFixed(2)}` : 'Incompatible'}</span>
               </button>
             </div>
           </article>`;
@@ -1041,10 +1086,84 @@
       });
     }
 
+    function updateCatalogUrl(push = false) {
+      const next = new URLSearchParams();
+      if (activeCat !== 'todos' || !searchQuery) next.set('cat', activeCat);
+      if (searchQuery) next.set('q', searchQuery);
+      if (filterState.onlyCompat) next.set('compat', '1');
+      if (currentPage > 1) next.set('pagina', String(currentPage));
+      const target = `catalogo.html?${next}`;
+      if (push) window.history.pushState(null, '', target);
+      else window.history.replaceState(null, '', target);
+    }
+
+    function refreshFromFirstPage() {
+      if (currentPage > 1) {
+        currentPage = 1;
+        updateCatalogUrl();
+      }
+      renderCatalog();
+    }
+
+    function changeCompatibility(checked) {
+      filterState.onlyCompat = checked;
+      currentPage = 1;
+      updateCatalogUrl();
+      syncCompatibility();
+      renderCatalog();
+    }
+
+    const compatToggle = document.querySelector('#desktop-shell aside input[type="checkbox"]');
+    const mSwitch = document.querySelector('#mobile-shell [role="switch"]');
+    function syncCompatibility() {
+      const checked = filterState.onlyCompat;
+      if (compatToggle) compatToggle.checked = checked;
+      if (!mSwitch) return;
+      mSwitch.setAttribute('aria-checked', String(checked));
+      mSwitch.classList.toggle('bg-[#d31010]', checked);
+      mSwitch.classList.toggle('justify-end', checked);
+      mSwitch.classList.toggle('bg-surface-variant', !checked);
+      mSwitch.classList.toggle('justify-start', !checked);
+    }
+    compatToggle?.addEventListener('change', () => changeCompatibility(compatToggle.checked));
+    mSwitch?.addEventListener('click', () => changeCompatibility(!filterState.onlyCompat));
+    syncCompatibility();
+
+    const sortControls = [...document.querySelectorAll('#d-sort-select, #m-orden-catalogo')];
+    sortControls.forEach(select => select.addEventListener('change', () => {
+      filterState.sort = ['rec', 'asc', 'desc', 'stock'][select.selectedIndex] || 'rec';
+      sortControls.forEach(control => { control.selectedIndex = select.selectedIndex; });
+      refreshFromFirstPage();
+    }));
+
+    document.querySelectorAll('#d-catalog-pagination, #m-catalog-pagination').forEach(nav => {
+      nav.addEventListener('click', event => {
+        const button = event.target.closest('[data-catalog-step]');
+        if (!button || button.disabled) return;
+        currentPage += Number(button.dataset.catalogStep);
+        updateCatalogUrl(true);
+        renderCatalog();
+        window.scrollTo(0, 0);
+        (nav.querySelector(`[data-catalog-step="${button.dataset.catalogStep}"]:not(:disabled)`) || nav.querySelector('button:not(:disabled)'))?.focus({ preventScroll: true });
+      });
+    });
+
     // Bind Desktop controls
     const dShell = document.getElementById('desktop-shell');
+    const catSearch = dShell?.querySelector('header input[placeholder*="Buscar en repuestos"]');
+    let resetTechnicalFilters = () => {};
+    function switchCatalogCategory(nextCat) {
+      if (nextCat !== activeCat) resetTechnicalFilters();
+      activeCat = nextCat;
+      searchQuery = '';
+      if (catSearch) catSearch.value = '';
+      currentPage = 1;
+      updateCatalogUrl(true);
+      syncCatalogNav();
+      renderCatalog();
+    }
+
     if (dShell) {
-      const catSearch = dShell.querySelector('input[placeholder*="Buscar en repuestos"]');
       if (catSearch) {
         if (searchQuery) catSearch.value = searchQuery;
         catSearch.addEventListener('keydown', (e) => {
@@ -1054,14 +1173,6 @@
 
       const aside = dShell.querySelector('aside');
       if (aside) {
-        const compatToggle = aside.querySelector('input[type="checkbox"]');
-        if (compatToggle) compatToggle.checked = filterState.onlyCompat;
-        compatToggle?.addEventListener('change', () => {
-          filterState.onlyCompat = compatToggle.checked;
-          dShell.dataset.renderedDyn = '1';
-          renderDesktopCatalog();
-        });
-
         const slider = aside.querySelector('input[type="range"]');
         const syncSliderLabels = (val) => {
           const labels = slider?.parentElement?.querySelectorAll('.px-2.py-1');
@@ -1076,8 +1187,7 @@
           slider.addEventListener('input', () => {
             filterState.maxPrice = Number(slider.value);
             syncSliderLabels(filterState.maxPrice);
-            dShell.dataset.renderedDyn = '1';
-            renderDesktopCatalog();
+            refreshFromFirstPage();
           });
         }
 
@@ -1094,20 +1204,15 @@
             else if (txt.includes('Ferodo')) cb.checked ? filterState.brands.add('ferodo') : filterState.brands.delete('ferodo');
             else if (txt.includes('Bendix')) cb.checked ? filterState.brands.add('bendix') : filterState.brands.delete('bendix');
             else if (txt.includes('Fras-le')) cb.checked ? filterState.brands.add('frasle') : filterState.brands.delete('frasle');
+            else if (txt.includes('Pastillas')) cb.checked ? filterState.subsystems.add('pastillas') : filterState.subsystems.delete('pastillas');
             else if (txt.includes('Discos')) cb.checked ? filterState.subsystems.add('discos') : filterState.subsystems.delete('discos');
             else if (txt.includes('Líquidos')) cb.checked ? filterState.subsystems.add('liquidos') : filterState.subsystems.delete('liquidos');
-            dShell.dataset.renderedDyn = '1';
-            renderDesktopCatalog();
+            else if (txt.includes('Con stock')) cb.checked ? filterState.availability.add('available') : filterState.availability.delete('available');
+            else if (txt.includes('Agotados')) cb.checked ? filterState.availability.add('sold-out') : filterState.availability.delete('sold-out');
+            refreshFromFirstPage();
           });
         });
       }
-
-      document.getElementById('d-sort-select')?.addEventListener('change', (e) => {
-        const v = e.target.value;
-        filterState.sort = v.includes('Menor') ? 'asc' : v.includes('Mayor') ? 'desc' : 'rec';
-        dShell.dataset.renderedDyn = '1';
-        renderDesktopCatalog();
-      });
 
       const gridContainer = dShell.querySelector('.lg\\:col-span-9 .grid');
       const applyAxisBtnStyles = () => {
@@ -1125,37 +1230,47 @@
         });
       };
 
-      // Switch category tabs in-place without full-page reload or layout jump
-      const switchCatalogCategory = (nextCat, pushUrl) => {
-        activeCat = nextCat || 'todos';
-        if (pushUrl) {
-          try { window.history.pushState({ cat: activeCat }, '', pushUrl); } catch { }
+      resetTechnicalFilters = () => {
+        filterState.axis = 'all';
+        filterState.compounds.clear();
+        filterState.brands.clear();
+        filterState.subsystems.clear();
+        filterState.availability.clear();
+        filterState.maxPrice = dynamicMaxPrice;
+        const resetSlider = dShell.querySelector('aside input[type="range"]');
+        if (resetSlider) {
+          resetSlider.value = String(dynamicMaxPrice);
+          const label = resetSlider.parentElement?.querySelectorAll('.px-2.py-1')[1];
+          if (label) label.textContent = `S/ ${dynamicMaxPrice.toFixed(2)}`;
         }
-        syncCatalogNav();
-        dShell.dataset.renderedDyn = '1';
-        renderDesktopCatalog();
-        renderMobileCatalog();
+        dShell.querySelectorAll('aside input[type="checkbox"]').forEach(cb => { if (cb !== compatToggle) cb.checked = false; });
+        applyAxisBtnStyles();
       };
+
+      applyAxisBtnStyles();
 
       dShell.querySelectorAll('header nav a').forEach(a => {
         a.addEventListener('click', (e) => {
           const dp = a.getAttribute('data-path') || '';
           const mapped = catByPath[dp];
-          if (!mapped) return;
+          if (!mapped || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
           e.preventDefault();
-          searchQuery = '';
-          if (catSearch) catSearch.value = '';
-          switchCatalogCategory(mapped, a.href);
+          switchCatalogCategory(mapped);
         });
       });
 
       window.addEventListener('popstate', () => {
         params = new URLSearchParams(window.location.search);
-        activeCat = (params.get('cat') || 'frenos').toLowerCase();
+        const previousCategory = activeCat;
+        activeCat = (params.get('cat') || 'todos').toLowerCase();
         searchQuery = (params.get('q') || '').trim();
+        if (catSearch) catSearch.value = searchQuery;
+        if (previousCategory !== activeCat) resetTechnicalFilters();
+        currentPage = readPage();
+        filterState.onlyCompat = params.get('compat') === '1';
+        syncCompatibility();
         syncCatalogNav();
-        renderDesktopCatalog();
-        renderMobileCatalog();
+        renderCatalog();
       });
 
       dShell.querySelectorAll('button').forEach(btn => {
@@ -1164,27 +1279,15 @@
         if (aria.includes('cuadrícula') && gridContainer) btn.addEventListener('click', () => { gridContainer.className = 'grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-gutter-md items-start content-start min-h-[540px]'; });
         else if (aria.includes('lista') && gridContainer) btn.addEventListener('click', () => { gridContainer.className = 'grid grid-cols-1 gap-gutter-md items-start content-start min-h-[540px]'; });
         else if (t.includes('Limpiar todos los filtros')) btn.addEventListener('click', () => {
-          filterState.axis = 'all';
-          filterState.compounds.clear();
-          filterState.brands.clear();
-          filterState.subsystems.clear();
-          filterState.maxPrice = dynamicMaxPrice;
-          const resetSlider = dShell.querySelector('aside input[type="range"]');
-          if (resetSlider) {
-            resetSlider.value = String(dynamicMaxPrice);
-            const lbls = resetSlider.parentElement?.querySelectorAll('.px-2.py-1');
-            if (lbls && lbls[1]) lbls[1].textContent = `S/ ${dynamicMaxPrice.toFixed(2)}`;
-          }
-          searchQuery = '';
-          if (catSearch) catSearch.value = '';
-          dShell.querySelectorAll('aside input[type="checkbox"]').forEach(cb => { cb.checked = false; });
+          resetTechnicalFilters();
           filterState.onlyCompat = false;
-          applyAxisBtnStyles();
-          switchCatalogCategory('todos', 'catalogo.html?cat=todos');
+          sortControls.forEach(control => { control.selectedIndex = 0; });
+          filterState.sort = 'rec';
+          syncCompatibility();
+          switchCatalogCategory('todos');
         });
-        else if (t.includes('Delantera')) btn.addEventListener('click', () => { filterState.axis = filterState.axis === 'delantera' ? 'all' : 'delantera'; applyAxisBtnStyles(); dShell.dataset.renderedDyn = '1'; renderDesktopCatalog(); });
-        else if (t.includes('Trasera')) btn.addEventListener('click', () => { filterState.axis = filterState.axis === 'trasera' ? 'all' : 'trasera'; applyAxisBtnStyles(); dShell.dataset.renderedDyn = '1'; renderDesktopCatalog(); });
-        else if (t === '1' || t === '2' || t === '3') btn.addEventListener('click', () => { window.scrollTo({ top: 0, behavior: 'smooth' }); showToast(`Mostrando página ${t} del catálogo`); });
+        else if (t.includes('Delantera')) btn.addEventListener('click', () => { filterState.axis = filterState.axis === 'delantera' ? 'all' : 'delantera'; applyAxisBtnStyles(); refreshFromFirstPage(); });
+        else if (t.includes('Trasera')) btn.addEventListener('click', () => { filterState.axis = filterState.axis === 'trasera' ? 'all' : 'trasera'; applyAxisBtnStyles(); refreshFromFirstPage(); });
         else if (t.includes('Validar OEM Directo')) {
           btn.addEventListener('click', () => {
             const val = (btn.closest('form')?.querySelector('input')?.value || '').trim();
@@ -1194,68 +1297,26 @@
       });
     }
 
-    // Bind Mobile controls
-    const mShell = document.getElementById('mobile-shell');
-    if (mShell) {
-      const mSwitch = mShell.querySelector('[role="switch"]');
-      const syncMobileCompatibility = () => {
-        if (!mSwitch) return;
-        const checked = filterState.onlyCompat;
-        mSwitch.setAttribute('aria-checked', String(checked));
-        mSwitch.classList.toggle('bg-primary', checked);
-        mSwitch.classList.toggle('justify-end', checked);
-        mSwitch.classList.toggle('bg-surface-variant', !checked);
-        mSwitch.classList.toggle('justify-start', !checked);
-      };
-      syncMobileCompatibility();
-      mSwitch?.addEventListener('click', () => {
-        filterState.onlyCompat = !filterState.onlyCompat;
-        syncMobileCompatibility();
-        mShell.dataset.renderedDyn = '1';
-        renderMobileCatalog();
+    document.getElementById('m-catalog-categories')?.addEventListener('click', () => {
+      const categoryLinks = Object.entries(catTitles).map(([category, title]) => {
+        const query = new URLSearchParams({ cat: category });
+        if (filterState.onlyCompat) query.set('compat', '1');
+        const active = category === activeCat ? 'aria-current="page"' : '';
+        return `<a data-catalog-category="${category}" href="catalogo.html?${escapeHtml(query)}" ${active} class="block p-3 rounded-lg bg-surface-container-low font-bold text-on-surface">${title}</a>`;
       });
-
-      mShell.querySelectorAll('section.overflow-x-auto button').forEach(btn => {
-        btn.addEventListener('click', () => {
-          btn.parentElement.querySelectorAll('button').forEach(b => {
-            b.className = 'shrink-0 px-3 py-1.5 rounded-full bg-surface-container-high text-on-surface font-label-sm text-label-sm font-semibold hover:bg-surface-container-highest flex items-center gap-1';
-          });
-          btn.className = 'shrink-0 px-3 py-1.5 rounded-full bg-primary text-on-primary font-label-sm text-label-sm font-bold shadow-sm flex items-center gap-1';
-          const bt = btn.textContent;
-          filterState.compounds.clear();
-          if (bt.includes('Cerámica')) filterState.compounds.add('ceramico');
-          else if (bt.includes('Sinterizado')) filterState.compounds.add('sinterizado');
-          mShell.dataset.renderedDyn = '1';
-          renderMobileCatalog();
+      openInfoModal('Categorías', `<div class="space-y-2">${categoryLinks.join('')}</div>`);
+      document.querySelectorAll('#mr-info-body [data-catalog-category]').forEach(link => {
+        link.addEventListener('click', event => {
+          if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+          event.preventDefault();
+          closeInfoModal();
+          switchCatalogCategory(link.dataset.catalogCategory);
         });
       });
+    });
 
-      mShell.querySelectorAll('button').forEach(b => {
-        if (b.textContent.includes('Filtros Técnicos')) {
-          b.addEventListener('click', () => {
-            openInfoModal('Filtros Técnicos por Sistema', `
-              <div class="space-y-2 text-sm">
-                <a href="catalogo.html?cat=frenos" class="block p-3 rounded-lg bg-surface-container-low font-bold text-primary">Frenos &amp; Pastillas</a>
-                <a href="catalogo.html?cat=transmision" class="block p-3 rounded-lg bg-surface-container-low font-bold text-on-surface">Transmisión &amp; Arrastre</a>
-                <a href="catalogo.html?cat=filtros" class="block p-3 rounded-lg bg-surface-container-low font-bold text-on-surface">Filtros &amp; Mantenimiento</a>
-                <a href="catalogo.html?cat=motor" class="block p-3 rounded-lg bg-surface-container-low font-bold text-on-surface">Motor &amp; Embrague</a>
-                <a href="catalogo.html?cat=lubricantes" class="block p-3 rounded-lg bg-surface-container-low font-bold text-on-surface">Lubricantes Motul &amp; Químicos</a>
-              </div>
-            `);
-          });
-        }
-      });
-    }
-
-    window.__mrPageRefresh = () => {
-      if (dShell) dShell.dataset.renderedDyn = '1';
-      if (mShell) mShell.dataset.renderedDyn = '1';
-      renderDesktopCatalog();
-      renderMobileCatalog();
-    };
-
-    renderDesktopCatalog();
-    renderMobileCatalog();
+    window.__mrPageRefresh = refreshFromFirstPage;
+    renderCatalog();
   }
 
   /* ========================================================================
@@ -1298,323 +1359,140 @@
   /* ========================================================================
      PAGE 4: DETALLE DE PRODUCTO (detalle.html)
      ======================================================================== */
-  function initDetallePage() {
-    const params = new URLSearchParams(window.location.search);
-    const pid = params.get('id');
-    const prod = pid ? PRODUCTS.find(product => product.id === pid) : PRODUCTS[0];
-    if (!prod) {
-      const message = window.__HJ_CATALOG_UNAVAILABLE
-        ? 'No pudimos cargar el repuesto. Vuelve a intentar.'
-        : 'Este repuesto no está disponible en el catálogo.';
-      document.querySelectorAll('#desktop-shell main, #mobile-shell main').forEach(main => {
-        main.innerHTML = `
-          <section class="p-8 text-center space-y-4">
-            <h1 class="font-bold text-xl">${message}</h1>
-            <a class="underline" href="catalogo.html?cat=todos">Volver al catálogo</a>
-          </section>`;
-      });
+  async function initDetallePage() {
+    const id = new URLSearchParams(window.location.search).get('id');
+    const containers = document.querySelectorAll('[data-part-detail]');
+    const renderUnavailable = message => {
+      for (const container of containers) {
+        container.innerHTML = `<div class="space-y-4 text-center">
+          <h1 class="font-headline-lg text-headline-lg">${message}</h1>
+          <a class="text-primary underline" href="catalogo.html?cat=todos">Volver al catálogo</a>
+        </div>`;
+      }
+    };
+    if (!id) {
+      renderUnavailable('Selecciona un repuesto del catálogo.');
       return;
     }
-    let dQty = 1;
-    let mQty = 1;
 
-    // Hydrate product info for both Desktop and Mobile when any product is loaded
-    const dShell = document.getElementById('desktop-shell');
-    if (dShell) {
-      const bcSpan = dShell.querySelector('nav[aria-label="Breadcrumb"] span.font-bold');
-      if (bcSpan) bcSpan.textContent = `${prod.brand} OEM ${prod.oem}`;
-      const h1 = dShell.querySelector('main h1');
-      if (h1) h1.textContent = prod.title;
-      const mainImg = document.getElementById('d-mainDisplayImage');
-      if (mainImg && prod.image) mainImg.src = prod.image;
-      const priceEl = document.getElementById('d-det-price') || dShell.querySelector('main .font-headline-xl');
-      if (priceEl) priceEl.textContent = `S/ ${prod.price.toFixed(2)}`;
-      const oldPriceEl = document.getElementById('d-det-oldprice') || dShell.querySelector('main .line-through');
-      const savePill = document.getElementById('d-det-save');
-      if (prod.oldPrice && prod.oldPrice > prod.price) {
-        if (oldPriceEl) { oldPriceEl.textContent = `S/ ${prod.oldPrice.toFixed(2)}`; oldPriceEl.classList.remove('hidden'); }
-        if (savePill) {
-          const diff = prod.oldPrice - prod.price;
-          const pct = Math.round((diff / prod.oldPrice) * 100);
-          savePill.textContent = `Ahorras S/ ${diff.toFixed(2)} (-${pct}%)`;
-          savePill.classList.remove('hidden');
-        }
-      } else {
-        oldPriceEl?.classList.add('hidden');
-        savePill?.classList.add('hidden');
-      }
-      const addTxt = document.getElementById('d-addToCartText');
-      if (addTxt) {
-        addTxt.textContent = prod.stock <= 0 ? 'Agotado — Consultar por WhatsApp' : `Agregar al carrito — S/ ${prod.price.toFixed(2)}`;
-      }
-      const brandBadge = dShell.querySelector('section.lg\\:col-span-6 .font-headline-sm.text-primary, section.lg\\:col-span-6 .font-headline-sm');
-      if (brandBadge) brandBadge.textContent = prod.brand;
-      const seriesBadge = dShell.querySelector('section.lg\\:col-span-6 .bg-surface-container-high.uppercase, section.lg\\:col-span-6 span.uppercase.border');
-      if (seriesBadge) seriesBadge.textContent = prod.series || prod.brand;
-      const oemBox = dShell.querySelector('section.lg\\:col-span-6 .font-data-mono.rounded-lg, section.lg\\:col-span-6 .font-data-mono.bg-surface-container-low');
-      if (oemBox) {
-        oemBox.innerHTML = `<div><span class="text-[#d7c1c0]">CÓDIGO OEM:</span> <span class="font-bold text-white">${prod.oem}</span></div><span class="text-[#524343]">•</span><div><span class="text-[#d7c1c0]">SKU:</span> <span class="font-bold text-white">${prod.sku}</span></div><span class="text-[#524343]">•</span><div><span class="text-[#d7c1c0]">EAN-13:</span> <span class="font-bold text-white">${prod.ean || 'N/A'}</span></div>`;
-      }
-      const stockLabel = document.getElementById('d-det-stock') || dShell.querySelector('.text-tertiary.font-semibold');
-      if (stockLabel) {
-        if (prod.stock <= 0) {
-          stockLabel.textContent = 'Sin stock temporal — Consultar reposición';
-          stockLabel.classList.remove('text-tertiary', 'text-[#4ade80]');
-          stockLabel.classList.add('text-[#ff5449]');
-        } else {
-          stockLabel.textContent = `${prod.stock} unid. disponibles en H&J Motors`;
-          stockLabel.classList.remove('text-[#ff5449]');
-          stockLabel.classList.add('text-[#4ade80]');
-        }
-      }
-      const waQuickLink = dShell.querySelector('a[href*="wa.me"]');
-      if (waQuickLink && window.__HJ_CORE) {
-        const b = getActiveBike();
-        waQuickLink.href = window.__HJ_CORE.buildPartWhatsAppInquiryUrl(prod, b ? `${b.brand} ${b.model} (${b.year})` : '', STORE_SETTINGS);
-      }
+    let detail;
+    try {
+      detail = await window.__HJ_CORE.publicApi.getPartDetail(id);
+    } catch (error) {
+      renderUnavailable(error.status === 404
+        ? 'Este repuesto no está disponible en el catálogo.'
+        : 'No pudimos cargar el repuesto. Vuelve a intentar.');
+      return;
+    }
+    if (!detail.part) {
+      renderUnavailable('Este repuesto no está disponible en el catálogo.');
+      return;
     }
 
-    const mShell = document.getElementById('mobile-shell');
-    if (mShell) {
-      const mSeries = mShell.querySelector('.bg-primary-fixed.text-on-primary-fixed.uppercase');
-      if (mSeries) mSeries.textContent = `${prod.brand} · ${prod.series || prod.category}`;
-      const mRef = mShell.querySelector('.font-data-mono.text-label-sm.text-on-surface-variant');
-      if (mRef) mRef.textContent = `SKU: ${prod.sku}`;
-      const h2 = mShell.querySelector('h2.font-headline-lg-mobile');
-      if (h2) h2.textContent = prod.title;
-      const mOem = mShell.querySelector('.font-data-mono.text-secondary.font-bold');
-      if (mOem) mOem.textContent = `OEM: ${prod.oem}`;
-      const slideImg = mShell.querySelector('#m-gallery-track img');
-      if (slideImg && prod.image) slideImg.src = prod.image;
-      const mPrice = mShell.querySelector('.font-headline-lg-mobile.font-extrabold');
-      if (mPrice) mPrice.textContent = prod.price.toFixed(2);
-      const mStockPill = mShell.querySelector('.font-data-mono.text-label-sm.text-tertiary');
-      if (mStockPill) {
-        mStockPill.innerHTML = prod.stock <= 0
-          ? '<span class="w-1.5 h-1.5 rounded-full bg-error inline-block"></span> Sin stock temporal'
-          : `<span class="w-1.5 h-1.5 rounded-full bg-tertiary inline-block"></span> Stock: ${prod.stock} unid.`;
-        mStockPill.classList.toggle('text-error', prod.stock <= 0);
-        mStockPill.classList.toggle('text-tertiary', prod.stock > 0);
-      }
-      const mBikeEl = mShell.querySelector('section.bg-surface-container-high .font-headline-sm');
-      const bike = getActiveBike();
-      if (mBikeEl) mBikeEl.textContent = bike ? `${bike.brand} ${bike.model} (${bike.year})` : 'Sin Moto Seleccionada';
+    const part = normalizeProduct(detail.part);
+    PRODUCTS = PRODUCTS.filter(product => product.id !== part.id).concat(part);
+    document.title = `${part.title} | Repuestos H&J Motors`;
+    const category = new URLSearchParams({ cat: part.category });
+    const price = window.__HJ_CORE.formatSoles(part.price);
+    const inStock = part.stock > 0;
+    const maxQuantity = Math.min(10, part.stock);
+    const specs = Object.entries(part.specs || {}).filter(([, value]) => value);
+    const description = part.description || 'Descripción pendiente.';
+    const models = part.compatModels.map(model => `<li>${escapeHtml(model)}</li>`).join('');
+    const related = (detail.related || []).map(normalizeProduct).map(product => `
+      <li>
+        <a class="flex items-center gap-3 rounded-lg border border-outline-variant p-3 hover:border-secondary" href="${partDetailHref(product.id)}">
+          <img class="h-14 w-14 rounded object-contain" src="${escapeHtml(product.image)}" alt="" loading="lazy" />
+          <span>${escapeHtml(product.title)}</span>
+        </a>
+      </li>`).join('');
+
+    for (const container of containers) {
+      container.innerHTML = `
+        <nav aria-label="Ruta de navegación" class="mb-space-md text-on-surface-variant">
+          <a class="hover:underline" href="catalogo.html?cat=todos">Catálogo</a>
+          <span aria-hidden="true"> / </span>
+          <a class="hover:underline" href="catalogo.html?${escapeHtml(category)}">Ver categoría</a>
+        </nav>
+        <div class="grid gap-space-lg lg:grid-cols-2 lg:items-start">
+          <button data-part-zoom type="button" aria-label="Ampliar foto del repuesto" class="block w-full aspect-square max-h-[420px] rounded-xl border border-outline-variant bg-surface-container-low p-space-md">
+            <img data-part-photo class="h-full w-full object-contain" src="${escapeHtml(part.image)}" alt="${escapeHtml(part.title)}" />
+          </button>
+          <div class="space-y-space-md">
+            <p class="text-secondary font-label-md">${escapeHtml(part.brand)}</p>
+            <h1 class="text-3xl font-headline-lg font-bold">${escapeHtml(part.title)}</h1>
+            <p class="text-on-surface-variant">SKU ${escapeHtml(part.sku)}${part.oem ? ` · OEM ${escapeHtml(part.oem)}` : ''}</p>
+            <p class="whitespace-pre-line" data-part-description>${escapeHtml(description)}</p>
+            <section class="space-y-space-sm rounded-xl border border-outline-variant bg-surface-container-low p-space-md">
+              <div class="flex flex-wrap items-center gap-3">
+                <strong class="text-2xl text-secondary">${price}</strong>
+                ${part.oldPrice > part.price ? `<del class="text-on-surface-variant">${window.__HJ_CORE.formatSoles(part.oldPrice)}</del>` : ''}
+                <span class="text-on-surface-variant">${inStock ? `Stock: ${part.stock} unid.` : 'Agotado'}</span>
+              </div>
+              <p data-part-fitment role="status" class="text-on-surface-variant"></p>
+              ${inStock ? `<div class="flex flex-wrap items-end gap-3">
+                <label class="flex flex-col gap-1">Cantidad
+                  <input type="number" data-part-quantity min="1" max="${maxQuantity}" value="1" class="w-20 rounded border border-outline-variant bg-surface-container text-on-surface" />
+                </label>
+                <button data-part-add type="button" class="rounded-lg bg-primary-container px-4 py-2.5 font-bold text-white disabled:opacity-50">Agregar al carrito</button>
+              </div>` : ''}
+              <div class="flex flex-wrap gap-4">
+                <a data-part-whatsapp class="font-semibold text-secondary underline" target="_blank" rel="noopener noreferrer">Consultar por WhatsApp</a>
+                <button data-part-bike type="button" class="text-on-surface-variant underline">Cambiar o quitar moto</button>
+                <button data-part-warranty type="button" class="text-on-surface-variant underline">Garantía y devoluciones</button>
+              </div>
+            </section>
+          </div>
+        </div>
+        <section class="mt-space-lg space-y-space-sm">
+          <h2 class="text-xl font-headline-md font-bold">Especificaciones técnicas</h2>
+          ${specs.length ? `<dl class="grid gap-2 sm:grid-cols-2">${specs.map(([name, value]) => `
+            <div class="rounded-lg bg-surface-container-low p-3">
+              <dt class="font-medium">${escapeHtml(name)}</dt>
+              <dd class="text-on-surface-variant">${escapeHtml(value)}</dd>
+            </div>`).join('')}</dl>` : '<p class="text-on-surface-variant">Especificaciones pendientes.</p>'}
+        </section>
+        <section class="mt-space-lg space-y-space-sm">
+          <h2 class="text-xl font-headline-md font-bold">Modelos compatibles</h2>
+          ${models ? `<ul class="list-disc space-y-1 pl-5">${models}</ul>` : '<p class="text-on-surface-variant">Compatibilidad por confirmar.</p>'}
+        </section>
+        ${related ? `<section class="mt-space-lg space-y-space-sm">
+          <h2 class="text-xl font-headline-md font-bold">Repuestos relacionados</h2>
+          <ul class="grid gap-3 sm:grid-cols-2">${related}</ul>
+        </section>` : ''}`;
+
+      const photo = container.querySelector('[data-part-photo]');
+      photo.addEventListener('error', () => { photo.src = 'assets/logo.png'; }, { once: true });
+      container.querySelector('[data-part-zoom]').addEventListener('click', () => {
+        openInfoModal(part.title, `<img src="${escapeHtml(photo.src)}" alt="${escapeHtml(part.title)}" class="mx-auto max-h-[65vh] w-full object-contain" />`);
+      });
+      container.querySelector('[data-part-bike]').addEventListener('click', openBikeModal);
+      container.querySelector('[data-part-warranty]').addEventListener('click', () => openLegalModal('garantia'));
+      const quantity = container.querySelector('[data-part-quantity]');
+      container.querySelector('[data-part-add]')?.addEventListener('click', () => {
+        const requested = Math.max(1, Math.min(maxQuantity, Math.floor(quantity.valueAsNumber || 1)));
+        quantity.value = String(requested);
+        addToCart(part.id, requested);
+      });
     }
-
-    window.setFitmentState = function (mode) {
-      const bike = getActiveBike();
-      const bikeName = bike ? `${bike.brand} ${bike.model} (${bike.year})` : 'Honda CB190R (2022)';
-      const dCard = document.getElementById('d-compatibilityStatusCard');
-      const dIconW = document.getElementById('d-fitmentIconWrapper');
-      const dIcon = document.getElementById('d-fitmentIcon');
-      const dTitle = document.getElementById('d-fitmentBadgeTitle');
-      const dModel = document.getElementById('d-fitmentHeadlineModel');
-      const dSub = document.getElementById('d-fitmentSubtext');
-      const dAddTxt = document.getElementById('d-addToCartText');
-      const dBtns = {
-        compatible: document.getElementById('d-btnStateCompatible'),
-        incompatible: document.getElementById('d-btnStateIncompatible'),
-        check: document.getElementById('d-btnStateCheck'),
-        unselected: document.getElementById('d-btnStateUnselected')
-      };
-      if (dCard) {
-        const defCls = 'px-2 py-1.5 rounded font-medium bg-[#1c1717] border border-[#524343] text-white hover:bg-[#2a2424] transition-all text-center flex items-center justify-center gap-1';
-        Object.values(dBtns).forEach(b => { if (b) b.className = defCls; });
-        if (mode === 'compatible') {
-          if (dBtns.compatible) dBtns.compatible.className = 'px-2 py-1.5 rounded font-semibold bg-[#d31010] text-white transition-all text-center flex items-center justify-center gap-1';
-          dCard.className = 'bg-[#0f2e1a] border border-[#2b7245]/60 rounded-xl p-space-md min-h-[108px] flex items-center transition-all duration-300';
-          dIconW.className = 'w-10 h-10 rounded-full bg-[#4ade80] text-[#041b0d] flex items-center justify-center shrink-0 shadow-sm';
-          dIcon.innerText = 'verified';
-          dTitle.className = 'font-headline-sm text-headline-sm text-[#4ade80] font-bold tracking-tight';
-          dTitle.innerText = 'COMPATIBLE CON TU MOTO ACTIVA';
-          dModel.innerText = bikeName;
-          dSub.innerText = 'Calce verificado según tolerancias OEM de fábrica. No requiere adaptación ni cambio de pernos.';
-          if (dAddTxt) dAddTxt.innerText = prod.stock <= 0 ? 'Agotado — Consultar por WhatsApp' : `Agregar al carrito — S/ ${(prod.price * dQty).toFixed(2)}`;
-        } else if (mode === 'incompatible') {
-          if (dBtns.incompatible) dBtns.incompatible.className = 'px-2 py-1.5 rounded font-semibold bg-[#d31010] text-white transition-all text-center flex items-center justify-center gap-1';
-          dCard.className = 'bg-[#3b1212] border border-[#93000a]/60 rounded-xl p-space-md min-h-[108px] flex items-center transition-all duration-300';
-          dIconW.className = 'w-10 h-10 rounded-full bg-[#ff5449] text-white flex items-center justify-center shrink-0 shadow-sm';
-          dIcon.innerText = 'cancel';
-          dTitle.className = 'font-headline-sm text-headline-sm text-[#ffb4ab] font-bold tracking-tight';
-          dTitle.innerText = 'NO ES COMPATIBLE CON TU VEHÍCULO';
-          dModel.innerText = `Vehículo activo: ${bike ? bikeName : 'Yamaha FZ-25 250cc (2021)'}`;
-          dSub.innerText = `Alerta de montaje: La pieza ${prod.oem} no corresponde al anclaje del vehículo seleccionado.`;
-          if (dAddTxt) dAddTxt.innerText = 'Ver repuestos compatibles para tu moto';
-        } else if (mode === 'check') {
-          if (dBtns.check) dBtns.check.className = 'px-2 py-1.5 rounded font-semibold bg-[#FDB813] text-[#161212] transition-all text-center flex items-center justify-center gap-1';
-          dCard.className = 'bg-[#332204] border border-[#FDB813]/50 rounded-xl p-space-md min-h-[108px] flex items-center transition-all duration-300';
-          dIconW.className = 'w-10 h-10 rounded-full bg-[#FDB813] text-[#161212] flex items-center justify-center shrink-0 shadow-sm';
-          dIcon.innerText = 'help';
-          dTitle.className = 'font-headline-sm text-headline-sm text-[#FDB813] font-bold tracking-tight';
-          dTitle.innerText = 'COMPATIBILIDAD POR CONFIRMAR';
-          dModel.innerText = `${bikeName} · Edición Modificada / Pinza No Identificada`;
-          dSub.innerText = 'Envía una foto lateral de tu mordaza al mecánico de turno para verificar el espaciado antes del despacho.';
-          if (dAddTxt) dAddTxt.innerText = 'Consultar con Mecánico antes de comprar';
-        } else {
-          if (dBtns.unselected) dBtns.unselected.className = 'px-2 py-1.5 rounded font-semibold bg-[#ede0df] text-[#161212] transition-all text-center flex items-center justify-center gap-1';
-          dCard.className = 'bg-[#1c1717] border border-[#524343] rounded-xl p-space-md min-h-[108px] flex items-center transition-all duration-300';
-          dIconW.className = 'w-10 h-10 rounded-full bg-[#383232] text-white flex items-center justify-center shrink-0 shadow-sm';
-          dIcon.innerText = 'two_wheeler';
-          dTitle.className = 'font-headline-sm text-headline-sm text-[#d7c1c0] font-bold tracking-tight';
-          dTitle.innerText = 'SELECCIONA TU MOTO PARA VALIDAR';
-          dModel.innerText = 'No hay motocicleta activa seleccionada';
-          dSub.innerText = 'Elige Marca, Modelo y Año de tu vehículo para activar la Garantía de Calce 100% Exacto.';
-          if (dAddTxt) dAddTxt.innerText = prod.stock <= 0 ? 'Agotado — Consultar por WhatsApp' : `Agregar al carrito — S/ ${(prod.price * dQty).toFixed(2)}`;
-        }
-      }
-
-      const mStates = ['compatible', 'incompatible', 'pending', 'empty'];
-      const mapped = mode === 'check' ? 'pending' : mode === 'unselected' ? 'empty' : mode;
-      mStates.forEach(s => {
-        const p = document.getElementById(`m-state-${s}`);
-        const b = document.getElementById(`m-btn-state-${s}`);
-        if (p) p.classList.toggle('hidden', s !== mapped);
-        if (b) {
-          b.className = s === mapped
-            ? 'py-1 px-0.5 rounded text-center font-label-sm text-label-sm bg-[#d31010] text-white shadow-sm transition-all'
-            : 'py-1 px-0.5 rounded text-center font-label-sm text-label-sm bg-surface-container-high text-on-surface-variant transition-all';
-        }
-      });
-    };
-
-    // Apply initial fitment state matching the real active bike & product
-    const curBike = getActiveBike();
-    if (!curBike) window.setFitmentState('unselected');
-    else if (isProductCompatible(prod, curBike)) window.setFitmentState('compatible');
-    else window.setFitmentState('incompatible');
-    if (prod.stock <= 0) {
-      const addTxtEl = document.getElementById('d-addToCartText');
-      if (addTxtEl) addTxtEl.innerText = 'Agotado — Consultar por WhatsApp';
-    }
-
-    window.changeQuantity = function (delta) {
-      dQty = Math.min(Math.max(1, prod.stock || 1), Math.max(1, dQty + delta));
-      const inp = document.getElementById('d-productQty');
-      const txt = document.getElementById('d-addToCartText');
-      if (inp) inp.value = dQty;
-      if (txt) {
-        txt.innerText = prod.stock <= 0 ? 'Agotado — Consultar por WhatsApp' : `Agregar al carrito — S/ ${(prod.price * dQty).toFixed(2)}`;
-      }
-    };
-
-    window.adjustQty = function (delta) {
-      mQty = Math.min(Math.max(1, prod.stock || 1), Math.max(1, mQty + delta));
-      const disp = document.getElementById('m-qty-display');
-      if (disp) disp.innerText = mQty;
-    };
-
-    window.switchTechnicalTab = function (tabId) {
-      ['specifications', 'compatibility', 'related', 'warranty'].forEach(t => {
-        const contentEl = document.getElementById('d-tabContent-' + t);
-        const btnEl = document.getElementById('d-tabBtn-' + t);
-        if (contentEl) { contentEl.classList.toggle('hidden', t !== tabId); contentEl.classList.toggle('block', t === tabId); }
-        if (btnEl) {
-          btnEl.className = t === tabId
-            ? 'tech-tab-btn active-tab px-space-md py-2.5 rounded-lg font-label-md text-label-md font-bold text-white bg-[#d31010] shadow-sm transition-all whitespace-nowrap flex items-center gap-2'
-            : 'tech-tab-btn px-space-md py-2.5 rounded-lg font-label-md text-label-md font-medium text-[#d7c1c0] hover:text-white hover:bg-[#1c1717] transition-all whitespace-nowrap flex items-center gap-2';
-        }
-      });
-    };
-
-    window.updateMainImage = function (viewLabel, index) {
-      const thumbs = document.querySelectorAll('#desktop-shell .gallery-thumb');
-      const mainImg = document.getElementById('d-mainDisplayImage');
-      thumbs.forEach((th, i) => {
-        th.classList.toggle('bg-surface-container-high', i === index);
-        if (i === index && mainImg) {
-          const thumbImg = th.querySelector('img');
-          if (thumbImg) mainImg.src = thumbImg.src;
-        }
-      });
-    };
-
-    let mSlide = 0;
-    window.goToSlide = function (index) {
-      mSlide = index;
-      const track = document.getElementById('m-gallery-track');
-      const counter = document.getElementById('m-gallery-counter');
-      const dots = document.querySelectorAll('#mobile-shell .gallery-dot');
-      if (track) track.style.transform = `translateX(-${mSlide * 100}%)`;
-      if (counter) counter.innerText = mSlide + 1;
-      dots.forEach((dot, idx) => {
-        dot.classList.toggle('bg-primary', idx === mSlide);
-        dot.classList.toggle('w-6', idx === mSlide);
-        dot.classList.toggle('bg-outline-variant', idx !== mSlide);
-        dot.classList.toggle('w-2', idx !== mSlide);
-      });
-    };
-
-    window.calculateShippingQuote = function () {
-      const sel = document.getElementById('d-districtSelect');
-      if (sel) showToast(`Tarifa actualizada para distrito: ${sel.options[sel.selectedIndex].text}`);
-    };
-
-    document.getElementById('d-addToCartBtn')?.addEventListener('click', () => {
-      const txt = document.getElementById('d-addToCartText')?.textContent || '';
-      const b = getActiveBike();
-      const bLabel = b ? `${b.brand} ${b.model} (${b.year})` : '';
-      if (txt.includes('Ver repuestos compatibles')) window.location.href = `catalogo.html?cat=${prod.category}`;
-      else if (txt.includes('Mecánico') || txt.includes('WhatsApp') || prod.stock <= 0) {
-        const waUrl = window.__HJ_CORE
-          ? window.__HJ_CORE.buildPartWhatsAppInquiryUrl(prod, bLabel, STORE_SETTINGS)
-          : `https://wa.me/${STORE_SETTINGS.whatsappNumber}`;
-        window.open(waUrl, '_blank', 'noopener,noreferrer');
-      }
-      else addToCart(pid, dQty);
-    });
-
-    document.getElementById('d-zoomBtn')?.addEventListener('click', () => {
-      const src = document.getElementById('d-mainDisplayImage')?.src || prod.image;
-      openInfoModal(`Inspección Técnica 4X · ${prod.oem}`, `<img src="${src}" class="w-full rounded-xl bg-surface-container-low p-4 object-contain max-h-[60vh]" alt="${prod.title}"/>`);
-    });
-
-    document.querySelectorAll('#desktop-shell button, #mobile-shell button').forEach(b => {
-      const t = b.textContent.replace(/\s+/g, ' ').trim();
-      const title = (b.getAttribute('title') || '').trim();
-      if (title === 'Ficha de Desgaste') {
-        b.addEventListener('click', () => {
-          openInfoModal('Ficha de Desgaste & Tolerancia Térmica', `
-            <div class="space-y-3 text-sm">
-              <div class="p-3 rounded-lg bg-surface-container-low"><div class="font-bold text-on-surface">Límite de Servicio (Pastilla): 1.5 mm mínimo</div><p class="text-on-surface-variant">Espesor nuevo de fábrica: 8.0 mm totales (placa 3.5 mm + material 4.5 mm).</p></div>
-              <div class="p-3 rounded-lg bg-surface-container-low"><div class="font-bold text-on-surface">Espesor Mínimo de Disco: 3.5 mm</div><p class="text-on-surface-variant">Verificar alabeo axial máximo de 0.15 mm antes de montar pastillas nuevas.</p></div>
-            </div>`);
-        });
-      } else if (t.includes('Revisar pedido por WhatsApp')) {
-        b.addEventListener('click', () => {
-          if (prod.stock <= 0) {
-            const bBike = getActiveBike();
-            const waUrl = window.__HJ_CORE
-              ? window.__HJ_CORE.buildPartWhatsAppInquiryUrl(prod, bBike ? `${bBike.brand} ${bBike.model} (${bBike.year})` : '', STORE_SETTINGS)
-              : `https://wa.me/${STORE_SETTINGS.whatsappNumber}`;
-            window.open(waUrl, '_blank', 'noopener,noreferrer');
-            return;
-          }
-          addToCart(pid, b.closest('#mobile-shell') ? mQty : dQty);
-          window.location.href = 'carrito.html';
-        });
-      } else if (t === 'Añadir') {
-        b.addEventListener('click', () => {
-          if (prod.stock <= 0) showToast('Sin stock temporal — consulta por WhatsApp.');
-          else addToCart(pid, mQty);
-        });
-      } else if (t.includes('Ver pastillas exactas')) {
-        b.addEventListener('click', () => { window.location.href = 'catalogo.html?cat=frenos'; });
-      } else if (t === 'Cambiar Distrito') {
-        b.addEventListener('click', () => openInfoModal('Cobertura Nacional Lima y Provincias', `<p>Envíos diarios con Olva Courier (S/ 9.00 Lima Metropolitana) y Shalom Express (S/ 12.00 Provincias). Retiro gratuito en ${STORE_SETTINGS.address}.</p>`));
-      }
-    });
-
-    const relIds = ['disco-wave-276', 'motul-dot51', 'wurth-cleaner'];
-    document.getElementById('d-tabContent-related')?.querySelectorAll('button').forEach((btn, idx) => {
-      btn.addEventListener('click', () => addToCart(relIds[idx] || 'motul-dot51', 1));
-    });
 
     window.__mrPageRefresh = () => {
-      const b = getActiveBike();
-      if (!b) window.setFitmentState('unselected');
-      else if (isProductCompatible(prod, b)) window.setFitmentState('compatible');
-      else window.setFitmentState('incompatible');
+      const bike = getActiveBike();
+      const bikeLabel = bike ? `${bike.brand} ${bike.model} (${bike.year})` : '';
+      const incompatible = bike && part.compatModels.length && !isProductCompatible(part, bike);
+      const fitment = !bike ? 'Selecciona tu moto para verificar compatibilidad.'
+        : !part.compatModels.length ? `Compatibilidad por confirmar para ${bikeLabel}.`
+        : incompatible ? `Compatible con otros modelos. Consulta el calce para ${bikeLabel}.`
+        : `Compatible con ${bikeLabel}.`;
+      for (const container of containers) {
+        container.querySelector('[data-part-fitment]').textContent = fitment;
+        const addButton = container.querySelector('[data-part-add]');
+        if (addButton) addButton.disabled = Boolean(incompatible);
+        container.querySelector('[data-part-whatsapp]').href =
+          window.__HJ_CORE.buildPartWhatsAppInquiryUrl(part, bikeLabel, STORE_SETTINGS);
+      }
     };
+    window.__mrPageRefresh();
   }
 
   /* ========================================================================
@@ -2139,7 +2017,7 @@
       else if (page === 'carrito') initCarritoPage();
     };
 
-    const canRenderFromCache = page !== 'detalle' && page !== 'carrito';
+    const canRenderFromCache = page !== 'catalogo' && page !== 'detalle' && page !== 'carrito';
     if (canRenderFromCache && window.__HJ_BOOTSTRAP?.parts?.length) {
       hydrateBootstrapData();
       wireGlobalShell();
