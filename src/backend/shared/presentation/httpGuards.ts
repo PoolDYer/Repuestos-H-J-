@@ -1,7 +1,7 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { ZodError } from 'zod';
 import { DomainError, ForbiddenError, UnauthorizedError } from '../domain/errors.js';
-import type { InternalRole } from '../../modules/identity-auth/domain/StaffUser.js';
+import type { InternalRole, StaffUserEntity } from '../../modules/identity-auth/domain/StaffUser.js';
 
 export interface AuthTokenPayload {
   sub: string;
@@ -10,8 +10,13 @@ export interface AuthTokenPayload {
   fullName: string;
 }
 
+export interface AuthTokenClaims extends AuthTokenPayload {
+  sessionVersion: string;
+}
+
 export interface ITokenVerifier {
-  verifyAccessToken(token: string): AuthTokenPayload;
+  verifyAccessToken(token: string): AuthTokenClaims;
+  getSessionVersion(passwordHash: string): string;
 }
 
 declare module 'fastify' {
@@ -46,7 +51,7 @@ export function registerHttpErrorHandler(app: FastifyInstance): void {
 
 export function buildAuthHooks(
   tokenVerifier: ITokenVerifier,
-  findUser: (id: string) => Promise<{ id: string; username: string; fullName: string; role: InternalRole; status: string } | null>,
+  findUser: (id: string) => Promise<StaffUserEntity | null>,
 ) {
   async function readAuthUser(req: FastifyRequest): Promise<AuthTokenPayload | null> {
     const bearer = req.headers.authorization?.startsWith('Bearer ')
@@ -55,15 +60,15 @@ export function buildAuthHooks(
     const cookieToken = (req.cookies as Record<string, string | undefined> | undefined)?.hj_access_token;
     const token = bearer || cookieToken;
     if (!token) return null;
-    let payload: AuthTokenPayload;
+    let payload: AuthTokenClaims;
     try {
       payload = tokenVerifier.verifyAccessToken(token);
     } catch {
       return null;
     }
-    if (typeof payload.sub !== 'string') return null;
+    if (typeof payload?.sub !== 'string' || typeof payload.sessionVersion !== 'string') return null;
     const user = await findUser(payload.sub);
-    if (!user || user.status !== 'ACTIVO') return null;
+    if (!user || user.status !== 'ACTIVO' || payload.sessionVersion !== tokenVerifier.getSessionVersion(user.passwordHash)) return null;
     return { sub: user.id, role: user.role, username: user.username, fullName: user.fullName };
   }
 

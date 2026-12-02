@@ -13,6 +13,9 @@ async function redirectIfLoggedIn() {
 
 document.addEventListener('DOMContentLoaded', () => {
   void redirectIfLoggedIn();
+  if (new URLSearchParams(window.location.search).get('clave') === 'actualizada') {
+    document.getElementById('login-password-updated')?.classList.remove('hidden');
+  }
 
   const form = document.getElementById('login-form') as HTMLFormElement | null;
   const identifierInput = document.getElementById('identifier') as HTMLInputElement | null;

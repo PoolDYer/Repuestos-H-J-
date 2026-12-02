@@ -30,6 +30,9 @@ export const internalApi = {
 
   logout: () => httpClient.post<{ ok: boolean }>('/api/auth/logout'),
 
+  changeOwnPassword: (currentPassword: string, newPassword: string) =>
+    httpClient.patch<{ ok: boolean }>('/api/auth/password', { currentPassword, newPassword }),
+
   me: () => httpClient.get<{ user: StaffProfile }>('/api/auth/me'),
 
   session: () => httpClient.get<{ authenticated: boolean; user: StaffProfile | null }>('/api/auth/session'),
@@ -48,8 +51,11 @@ export const internalApi = {
 
   updateUser: (
     id: string,
-    payload: { fullName?: string; phone?: string | null; role?: InternalRole; status?: UserStatus; newPassword?: string },
+    payload: { fullName?: string; phone?: string | null; role?: InternalRole; status?: UserStatus },
   ) => httpClient.patch<{ user: StaffProfile }>(`/api/users/${encodeURIComponent(id)}`, payload),
+
+  resetSellerPassword: (id: string, newPassword: string) =>
+    httpClient.patch<{ ok: boolean }>(`/api/users/${encodeURIComponent(id)}/password`, { newPassword }),
 
   // Catalog
   listInternalParts: (q?: string) =>

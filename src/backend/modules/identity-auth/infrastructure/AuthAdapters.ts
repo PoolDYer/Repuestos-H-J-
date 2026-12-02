@@ -1,13 +1,15 @@
+import { createHmac } from 'node:crypto';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { prisma } from '../../../shared/infrastructure/prisma.js';
-import type { AuthTokenPayload } from '../../../shared/presentation/httpGuards.js';
+import type { AuthTokenClaims } from '../../../shared/presentation/httpGuards.js';
 import type { IPasswordHasher, ITokenService } from '../application/AuthUseCases.js';
 import {
   sanitizeUser,
   type CreateStaffUserInput,
   type InternalRole,
   type IUserRepository,
+  type PasswordAuditAction,
   type PublicStaffProfile,
   type StaffUserEntity,
   type UpdateStaffUserInput,
@@ -70,6 +72,21 @@ export class PrismaUserRepository implements IUserRepository {
     return sanitizeUser(mapUser(row));
   }
 
+  async replacePassword(
+    user: Pick<StaffUserEntity, 'id' | 'role' | 'status' | 'passwordHash'>,
+    newHash: string,
+    actorId: string,
+    action: PasswordAuditAction,
+  ): Promise<boolean> {
+    const { id, role, status, passwordHash } = user;
+    return prisma.$transaction(async (tx) => {
+      const changed = await tx.staffUser.updateMany({ where: { id, role, status, passwordHash }, data: { passwordHash: newHash } });
+      if (!changed.count) return false;
+      await tx.auditLog.create({ data: { actorUserId: actorId, action, entity: 'StaffUser', entityId: id, detailsJson: '{}' } });
+      return true;
+    });
+  }
+
   async countActiveAdmins(): Promise<number> {
     return prisma.staffUser.count({ where: { role: 'ADMIN', status: 'ACTIVO' } });
   }
@@ -87,11 +104,15 @@ export class BcryptPasswordHasher implements IPasswordHasher {
 export class JwtTokenService implements ITokenService {
   constructor(private readonly secret: string) {}
 
-  signAccessToken(payload: AuthTokenPayload): string {
+  getSessionVersion(passwordHash: string): string {
+    return createHmac('sha256', this.secret).update('hj-session-version:').update(passwordHash).digest('base64url');
+  }
+
+  signAccessToken(payload: AuthTokenClaims): string {
     return jwt.sign(payload, this.secret, { expiresIn: '12h' });
   }
 
-  verifyAccessToken(token: string): AuthTokenPayload {
-    return jwt.verify(token, this.secret) as AuthTokenPayload;
+  verifyAccessToken(token: string): AuthTokenClaims {
+    return jwt.verify(token, this.secret) as AuthTokenClaims;
   }
 }

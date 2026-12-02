@@ -3,6 +3,7 @@ import { formatSoles, type InventoryItemDto, type SaleChannel, type SaleDto } fr
 import { internalApi } from '../../core/infrastructure/internalApi.js';
 import { formatPaymentBreakdown, wireSplitPaymentControl } from './paymentSplitControl.js';
 import { combinePhoneFromInputs } from './phoneCodeControl.js';
+import { wireOwnPasswordChange } from './passwordDialog.js';
 import { renderServicesWorkspace } from './servicesPanel.js';
 
 let currentUser: { id: string; fullName: string; role: string } | null = null;
@@ -267,6 +268,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     return;
   }
 
+  wireOwnPasswordChange();
   document.getElementById('v-logout-btn')?.addEventListener('click', async () => {
     await internalApi.logout();
     window.location.href = 'login.html';

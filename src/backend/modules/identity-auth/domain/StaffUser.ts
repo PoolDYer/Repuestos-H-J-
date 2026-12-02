@@ -1,5 +1,6 @@
 export type InternalRole = 'ADMIN' | 'VENDEDOR';
 export type UserStatus = 'ACTIVO' | 'SUSPENDIDO';
+export type PasswordAuditAction = 'USER_PASSWORD_CHANGE' | 'USER_PASSWORD_RESET';
 
 export interface StaffUserEntity {
   id: string;
@@ -31,7 +32,6 @@ export interface UpdateStaffUserInput {
   phone?: string | null;
   role?: InternalRole;
   status?: UserStatus;
-  passwordHash?: string;
 }
 
 export interface IUserRepository {
@@ -41,6 +41,12 @@ export interface IUserRepository {
   listAll(): Promise<PublicStaffProfile[]>;
   create(input: CreateStaffUserInput): Promise<PublicStaffProfile>;
   update(id: string, input: UpdateStaffUserInput): Promise<PublicStaffProfile>;
+  replacePassword(
+    user: Pick<StaffUserEntity, 'id' | 'role' | 'status' | 'passwordHash'>,
+    newHash: string,
+    actorId: string,
+    action: PasswordAuditAction,
+  ): Promise<boolean>;
   countActiveAdmins(): Promise<number>;
 }
 

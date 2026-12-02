@@ -23,8 +23,10 @@ const updateUserSchema = z.object({
   phone: z.string().optional().nullable(),
   role: z.enum(['ADMIN', 'VENDEDOR']).optional(),
   status: z.enum(['ACTIVO', 'SUSPENDIDO']).optional(),
-  newPassword: z.string().min(6).optional(),
-});
+}).strict();
+
+const newPasswordSchema = z.object({ newPassword: z.string().max(72) }).strict();
+const changePasswordSchema = newPasswordSchema.extend({ currentPassword: z.string().min(1).max(1024) });
 
 export function registerAuthRoutes(
   app: FastifyInstance,
@@ -58,6 +60,13 @@ export function registerAuthRoutes(
     return { user };
   });
 
+  app.patch('/api/auth/password', { preHandler: deps.guards.requireAuth }, async (req, reply) => {
+    const { currentPassword, newPassword } = changePasswordSchema.parse(req.body);
+    await deps.manageUsersUseCase.changeOwnPassword(req.authUser!, currentPassword, newPassword);
+    reply.clearCookie('hj_access_token', { path: '/', secure: process.env.NODE_ENV === 'production' });
+    return { ok: true };
+  });
+
   // Endpoint público de comprobación silenciosa de sesión para evitar errores 401 en consola en login/registro
   app.get('/api/auth/session', async (req) => {
     const actor = await deps.guards.readAuthUser(req);
@@ -83,5 +92,12 @@ export function registerAuthRoutes(
     const body = updateUserSchema.parse(req.body);
     const user = await deps.manageUsersUseCase.update(id, body, req.authUser!);
     return { user };
+  });
+
+  app.patch('/api/users/:id/password', { preHandler: deps.guards.requireRole('ADMIN') }, async (req) => {
+    const { id } = z.object({ id: z.string().min(1) }).parse(req.params);
+    const { newPassword } = newPasswordSchema.parse(req.body);
+    await deps.manageUsersUseCase.resetSellerPassword(req.authUser!, id, newPassword);
+    return { ok: true };
   });
 }

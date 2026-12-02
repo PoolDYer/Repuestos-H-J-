@@ -14,6 +14,7 @@ import { internalApi } from '../../core/infrastructure/internalApi.js';
 import { renderFinancialReportsWorkspace } from './financialReportsPanel.js';
 import { formatPaymentBreakdown } from './paymentSplitControl.js';
 import { preparePartPhoto } from './partPhoto.js';
+import { openSellerPasswordReset, wireOwnPasswordChange } from './passwordDialog.js';
 import { combinePhoneFromInputs, renderPhoneField } from './phoneCodeControl.js';
 import { renderServicesWorkspace } from './servicesPanel.js';
 
@@ -563,7 +564,8 @@ async function loadUsers() {
             <td class="p-3"><span class="px-2 py-0.5 rounded font-bold text-[10px] ${u.role === 'ADMIN' ? 'bg-primary text-on-primary' : 'bg-secondary-fixed text-on-secondary-fixed'}">${u.role}</span></td>
             <td class="p-3"><span class="px-2 py-0.5 rounded font-bold text-[10px] ${u.status === 'ACTIVO' ? 'bg-tertiary-fixed text-on-tertiary-fixed' : 'bg-error-container text-on-error-container'}">${u.status}</span></td>
             <td class="p-3 text-right space-x-1">
-              <button type="button" data-u-edit="${u.id}" class="px-2.5 py-1 rounded bg-primary-fixed text-on-primary-fixed font-bold">Editar / Clave</button>
+              <button type="button" data-u-edit="${u.id}" class="px-2.5 py-1 rounded bg-primary-fixed text-on-primary-fixed font-bold">Editar</button>
+              ${u.role === 'VENDEDOR' ? `<button type="button" data-u-reset-password="${u.id}" class="px-2.5 py-1 rounded bg-surface-container-high font-bold">Restablecer contraseña</button>` : ''}
               <button type="button" data-u-role="${u.id}" data-cur="${u.role}" class="px-2.5 py-1 rounded bg-surface-container-high font-bold">Cambiar Rol</button>
               <button type="button" data-u-status="${u.id}" data-cur="${u.status}" class="px-2.5 py-1 rounded ${u.status === 'ACTIVO' ? 'bg-error-container text-on-error-container' : 'bg-tertiary-fixed text-on-tertiary-fixed'} font-bold">${u.status === 'ACTIVO' ? 'Suspender' : 'Activar'}</button>
             </td>
@@ -583,14 +585,11 @@ async function loadUsers() {
             <div><label class="font-bold block mb-1">Nombre Completo *</label><input id="eu-name" required value="${escapeAttr(target.fullName)}" class="w-full h-9 px-2.5 bg-surface-container-low rounded"/></div>
             ${renderPhoneField({ id: 'eu-phone', label: 'Teléfono', value: target.phone, heightClass: 'h-9' })}
           </div>
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            <div><label class="font-bold block mb-1">Rol</label>
+          <div><label class="font-bold block mb-1">Rol</label>
               <select id="eu-role" class="w-full h-9 px-2 bg-surface-container-low rounded font-bold">
                 <option value="VENDEDOR" ${target.role === 'VENDEDOR' ? 'selected' : ''}>VENDEDOR</option>
                 <option value="ADMIN" ${target.role === 'ADMIN' ? 'selected' : ''}>ADMIN</option>
               </select>
-            </div>
-            <div><label class="font-bold block mb-1">Nueva Contraseña (opcional, mín. 6)</label><input id="eu-pass" type="password" minlength="6" placeholder="Dejar vacío para mantener" class="w-full h-9 px-2.5 bg-surface-container-low rounded"/></div>
           </div>
           <div class="flex justify-end"><button type="submit" class="px-5 py-2 rounded-lg bg-primary text-on-primary font-bold">Guardar Cambios</button></div>
         </form>
@@ -598,12 +597,10 @@ async function loadUsers() {
       document.getElementById('a-edit-user-form')?.addEventListener('submit', async (e) => {
         e.preventDefault();
         try {
-          const newPass = (document.getElementById('eu-pass') as HTMLInputElement).value;
           await internalApi.updateUser(target.id, {
             fullName: (document.getElementById('eu-name') as HTMLInputElement).value.trim(),
             phone: combinePhoneFromInputs('eu-phone'),
             role: (document.getElementById('eu-role') as HTMLSelectElement).value as InternalRole,
-            ...(newPass ? { newPassword: newPass } : {}),
           });
           closeModal();
           showToast('✓ Usuario actualizado');
@@ -612,6 +609,13 @@ async function loadUsers() {
           showToast(err instanceof Error ? err.message : 'Error');
         }
       });
+    });
+  });
+
+  box.querySelectorAll('[data-u-reset-password]').forEach(button => {
+    button.addEventListener('click', () => {
+      const seller = users.find(user => user.id === button.getAttribute('data-u-reset-password') && user.role === 'VENDEDOR');
+      if (seller) openSellerPasswordReset(seller, () => showToast('Contraseña del vendedor restablecida.'));
     });
   });
 
@@ -696,6 +700,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   const doLogout = async () => { await internalApi.logout(); window.location.href = 'login.html'; };
+  wireOwnPasswordChange();
   document.getElementById('a-logout-btn')?.addEventListener('click', doLogout);
   document.getElementById('a-logout-mobile')?.addEventListener('click', doLogout);
   document.getElementById('a-modal-close')?.addEventListener('click', closeModal);

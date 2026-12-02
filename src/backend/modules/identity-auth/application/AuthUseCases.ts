@@ -1,11 +1,13 @@
 import { ConflictError, ForbiddenError, NotFoundError, UnauthorizedError, ValidationError } from '../../../shared/domain/errors.js';
 import type { IAuditWriter } from '../../../shared/infrastructure/prisma.js';
-import type { AuthTokenPayload } from '../../../shared/presentation/httpGuards.js';
+import type { AuthTokenClaims, AuthTokenPayload, ITokenVerifier } from '../../../shared/presentation/httpGuards.js';
 import {
   sanitizeUser,
   type InternalRole,
   type IUserRepository,
+  type PasswordAuditAction,
   type PublicStaffProfile,
+  type StaffUserEntity,
   type UserStatus,
 } from '../domain/StaffUser.js';
 
@@ -14,9 +16,12 @@ export interface IPasswordHasher {
   compare(plain: string, hashed: string): Promise<boolean>;
 }
 
-export interface ITokenService {
-  signAccessToken(payload: AuthTokenPayload): string;
-  verifyAccessToken(token: string): AuthTokenPayload;
+export interface ITokenService extends ITokenVerifier {
+  signAccessToken(payload: AuthTokenClaims): string;
+}
+
+function isDemoPassword(username: string, password: string): boolean {
+  return (username === 'admin' && password === 'AdminHJ2026!') || (username === 'vendedor' && password === 'VendedorHJ2026!');
 }
 
 export class LoginUseCase {
@@ -32,9 +37,7 @@ export class LoginUseCase {
     if (user.status !== 'ACTIVO') {
       throw new ForbiddenError('Tu cuenta interna se encuentra suspendida. Contacta al Administrador.');
     }
-    const isDemoPassword = (user.username === 'admin' && input.password === 'AdminHJ2026!')
-      || (user.username === 'vendedor' && input.password === 'VendedorHJ2026!');
-    if (process.env.NODE_ENV === 'production' && isDemoPassword) {
+    if (process.env.NODE_ENV === 'production' && isDemoPassword(user.username, input.password)) {
       throw new UnauthorizedError('Las cuentas iniciales requieren una contraseña privada en producción.');
     }
     const valid = await this.hasher.compare(input.password, user.passwordHash);
@@ -45,6 +48,7 @@ export class LoginUseCase {
       role: user.role,
       username: user.username,
       fullName: user.fullName,
+      sessionVersion: this.tokens.getSessionVersion(user.passwordHash),
     });
 
     return { token, user: sanitizeUser(user) };
@@ -130,7 +134,7 @@ export class ManageUsersUseCase {
 
   async update(
     targetUserId: string,
-    input: { fullName?: string; phone?: string | null; role?: InternalRole; status?: UserStatus; newPassword?: string },
+    input: { fullName?: string; phone?: string | null; role?: InternalRole; status?: UserStatus },
     actor: AuthTokenPayload,
   ): Promise<PublicStaffProfile> {
     const target = await this.users.findById(targetUserId);
@@ -143,13 +147,11 @@ export class ManageUsersUseCase {
       }
     }
 
-    const passwordHash = input.newPassword ? await this.hasher.hash(input.newPassword) : undefined;
     const updated = await this.users.update(targetUserId, {
       fullName: input.fullName?.trim(),
       phone: input.phone === undefined ? undefined : input.phone?.trim() || null,
       role: input.role,
       status: input.status,
-      passwordHash,
     });
 
     await this.audit.write({
@@ -157,9 +159,39 @@ export class ManageUsersUseCase {
       action: 'USER_UPDATE',
       entity: 'StaffUser',
       entityId: targetUserId,
-      details: { role: updated.role, status: updated.status, passwordChanged: Boolean(passwordHash) },
+      details: { role: updated.role, status: updated.status },
     });
 
     return updated;
+  }
+
+  async changeOwnPassword(actor: AuthTokenPayload, currentPassword: string, newPassword: string): Promise<void> {
+    const user = await this.users.findById(actor.sub);
+    if (!user || user.status !== 'ACTIVO') throw new UnauthorizedError();
+    if (!(await this.hasher.compare(currentPassword, user.passwordHash))) {
+      throw new ValidationError('La contraseña actual es incorrecta.');
+    }
+    await this.replacePassword(user, newPassword, actor.sub, 'USER_PASSWORD_CHANGE');
+  }
+
+  async resetSellerPassword(actor: AuthTokenPayload, sellerId: string, newPassword: string): Promise<void> {
+    if (actor.role !== 'ADMIN') throw new ForbiddenError();
+    const seller = await this.users.findById(sellerId);
+    if (!seller) throw new NotFoundError('Usuario interno no encontrado.');
+    if (seller.role !== 'VENDEDOR') throw new ForbiddenError('Solo puedes restablecer contraseñas de vendedores.');
+    await this.replacePassword(seller, newPassword, actor.sub, 'USER_PASSWORD_RESET');
+  }
+
+  private async replacePassword(user: StaffUserEntity, password: string, actorId: string, action: PasswordAuditAction): Promise<void> {
+    if ([...password].length < 12 || Buffer.byteLength(password, 'utf8') > 72 || !password.trim()) {
+      throw new ValidationError('Usa al menos 12 caracteres y un máximo de 72 bytes para la nueva contraseña.');
+    }
+    if (isDemoPassword(user.username, password) || await this.hasher.compare(password, user.passwordHash)) {
+      throw new ValidationError('Elige una contraseña nueva y distinta a la actual.');
+    }
+
+    const newHash = await this.hasher.hash(password);
+    const updated = await this.users.replacePassword(user, newHash, actorId, action);
+    if (!updated) throw new ConflictError('La cuenta cambió durante la operación. Vuelve a iniciar sesión e inténtalo otra vez.');
   }
 }
