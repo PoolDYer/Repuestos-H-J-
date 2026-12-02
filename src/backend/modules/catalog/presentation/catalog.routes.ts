@@ -1,6 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import type { buildAuthHooks } from '../../../shared/presentation/httpGuards.js';
+import { PART_PHOTO_MAX_BYTES, uploadPartPhoto } from '../infrastructure/SupabasePartPhotos.js';
 import type {
   AdminManageCatalogUseCase,
   GetPublicPartDetailUseCase,
@@ -23,18 +24,21 @@ const upsertPartSchema = z.object({
   subsystem: z.string().optional().nullable(),
   axis: z.string().optional().nullable(),
   compound: z.string().optional().nullable(),
-  price: z.number().positive(),
+  price: z.number().nonnegative(),
   oldPrice: z.number().positive().optional().nullable(),
   costPrice: z.number().nonnegative(),
   description: z.string().min(3),
   specs: z.record(z.string()).optional(),
   imageUrl: z.string().min(4),
+  imageUpload: z.string().min(1).max(Math.ceil(PART_PHOTO_MAX_BYTES / 3) * 4).optional(),
   isActive: z.boolean().optional(),
   compatModels: z.array(z.string()).default([]),
   initialStock: z.number().int().nonnegative().optional(),
   stockMinimo: z.number().int().nonnegative().optional(),
   warehouseLocation: z.string().optional(),
 });
+
+const partBodyLimit = 1536 * 1024;
 
 const upsertBikeSchema = z.object({
   brand: z.string().min(2),
@@ -92,16 +96,16 @@ export function registerCatalogRoutes(
     return { parts };
   });
 
-  app.post('/api/admin/parts', { preHandler: deps.guards.requireRole('ADMIN') }, async (req, reply) => {
-    const body = upsertPartSchema.parse(req.body);
-    const part = await deps.adminManage.upsertPart(body, req.authUser!);
+  app.post('/api/admin/parts', { bodyLimit: partBodyLimit, preHandler: deps.guards.requireRole('ADMIN') }, async (req, reply) => {
+    const { imageUpload, ...body } = upsertPartSchema.parse(req.body);
+    const part = await deps.adminManage.upsertPart(body, req.authUser!, imageUpload ? () => uploadPartPhoto(imageUpload) : undefined);
     return reply.status(201).send({ part });
   });
 
-  app.put('/api/admin/parts/:id', { preHandler: deps.guards.requireRole('ADMIN') }, async (req) => {
+  app.put('/api/admin/parts/:id', { bodyLimit: partBodyLimit, preHandler: deps.guards.requireRole('ADMIN') }, async (req) => {
     const { id } = z.object({ id: z.string().min(1) }).parse(req.params);
-    const body = upsertPartSchema.parse({ ...(req.body as Record<string, unknown>), id });
-    const part = await deps.adminManage.upsertPart(body, req.authUser!);
+    const { imageUpload, ...body } = upsertPartSchema.parse({ ...(req.body as Record<string, unknown>), id });
+    const part = await deps.adminManage.upsertPart(body, req.authUser!, imageUpload ? () => uploadPartPhoto(imageUpload) : undefined);
     return { part };
   });
 

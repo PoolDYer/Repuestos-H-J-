@@ -13,6 +13,7 @@ import {
 import { internalApi } from '../../core/infrastructure/internalApi.js';
 import { renderFinancialReportsWorkspace } from './financialReportsPanel.js';
 import { formatPaymentBreakdown } from './paymentSplitControl.js';
+import { preparePartPhoto } from './partPhoto.js';
 import { combinePhoneFromInputs, renderPhoneField } from './phoneCodeControl.js';
 import { renderServicesWorkspace } from './servicesPanel.js';
 
@@ -201,7 +202,7 @@ function openPartModal(existing?: AdminPartDto) {
           </select>
         </div>
         <div><label class="font-bold block mb-1">Costo (S/) *</label><input id="pf-cost" type="number" step="0.01" min="0" required value="${existing?.costPrice ?? 25}" class="w-full h-9 px-2 bg-surface-container-low rounded font-mono"/></div>
-        <div><label class="font-bold block mb-1">Venta (S/) *</label><input id="pf-price" type="number" step="0.01" min="0.01" required value="${existing ? existing.price || '' : 45}" class="w-full h-9 px-2 bg-surface-container-low rounded font-mono"/></div>
+        <div><label for="pf-price" class="font-bold block mb-1">Venta (S/)${existing?.isActive ? ' *' : ''}</label><input id="pf-price" type="number" step="0.01" min="0.01" ${existing?.isActive ? 'required' : 'placeholder="Pendiente"'} value="${existing?.price || ''}" class="w-full h-9 px-2 bg-surface-container-low rounded font-mono"/></div>
         <div><label class="font-bold block mb-1">Anterior (S/)</label><input id="pf-oldprice" type="number" step="0.01" min="0" value="${existing?.oldPrice ?? ''}" class="w-full h-9 px-2 bg-surface-container-low rounded font-mono"/></div>
       </div>
       <div class="grid grid-cols-3 gap-2">
@@ -209,7 +210,19 @@ function openPartModal(existing?: AdminPartDto) {
         <div><label class="font-bold block mb-1">Stock Mínimo</label><input id="pf-min" type="number" value="${existing?.stockMinimo ?? 3}" class="w-full h-9 px-2 bg-surface-container-low rounded font-mono"/></div>
         <div><label class="font-bold block mb-1">Ubicación Estante</label><input id="pf-loc" value="${existing?.warehouseLocation || 'EST-A01'}" class="w-full h-9 px-2 bg-surface-container-low rounded font-mono"/></div>
       </div>
-      <div><label class="font-bold block mb-1">URL Imagen *</label><input id="pf-img" required value="${existing?.imageUrl || 'assets/logo.png'}" class="w-full h-9 px-2.5 bg-surface-container-low rounded"/></div>
+      <div class="flex flex-wrap items-start gap-3 rounded-lg bg-surface-container-low p-3">
+        <img id="pf-photo-preview" src="${escapeAttr(existing?.imageUrl || 'assets/logo.png')}" alt="Vista previa de la foto" class="h-20 w-20 rounded bg-surface object-contain"/>
+        <div class="min-w-0 flex-1 space-y-2">
+          <label for="pf-photo" class="block font-bold">Subir foto del repuesto</label>
+          <input id="pf-photo" type="file" accept="image/*" aria-describedby="pf-photo-status" class="block w-full text-xs"/>
+          <p id="pf-photo-status" role="status" class="text-xs text-on-surface-variant"></p>
+          <details class="text-xs">
+            <summary class="cursor-pointer">Usar enlace de imagen</summary>
+            <label for="pf-img" class="sr-only">URL Imagen</label>
+            <input id="pf-img" value="${escapeAttr(existing?.imageUrl || 'assets/logo.png')}" class="mt-1 h-9 w-full rounded bg-surface px-2.5"/>
+          </details>
+        </div>
+      </div>
       <div><label class="font-bold block mb-1">Descripción Técnica *</label><textarea id="pf-desc" rows="2" required class="w-full p-2.5 bg-surface-container-low rounded">${existing?.description || ''}</textarea></div>
       <div>
         <label class="font-bold block mb-1">Modelos de Moto Compatibles</label>
@@ -224,8 +237,57 @@ function openPartModal(existing?: AdminPartDto) {
     </form>
   `);
   document.getElementById('pf-cancel')?.addEventListener('click', closeModal);
-  document.getElementById('a-part-form')?.addEventListener('submit', async (e) => {
+  const form = document.querySelector<HTMLFormElement>('#a-part-form')!;
+  const photoInput = form.querySelector<HTMLInputElement>('#pf-photo')!;
+  const imageUrl = form.querySelector<HTMLInputElement>('#pf-img')!;
+  const preview = form.querySelector<HTMLImageElement>('#pf-photo-preview')!;
+  const photoStatus = form.querySelector<HTMLParagraphElement>('#pf-photo-status')!;
+  const submit = form.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+  let pendingPhoto = '';
+  let selection = 0;
+
+  function resetPhoto() {
+    pendingPhoto = '';
+    photoInput.value = '';
+    preview.src = imageUrl.value.trim() || 'assets/logo.png';
+  }
+
+  imageUrl.addEventListener('change', () => {
+    selection++;
+    resetPhoto();
+    photoStatus.textContent = '';
+    submit.disabled = false;
+  });
+  photoInput.addEventListener('change', async () => {
+    const file = photoInput.files?.[0];
+    const selected = ++selection;
+    pendingPhoto = '';
+    preview.src = imageUrl.value.trim() || 'assets/logo.png';
+    if (!file) {
+      photoStatus.textContent = '';
+      submit.disabled = false;
+      return;
+    }
+    photoStatus.textContent = 'Preparando foto…';
+    submit.disabled = true;
+    try {
+      const prepared = await preparePartPhoto(file);
+      if (selection !== selected) return;
+      pendingPhoto = prepared;
+      preview.src = prepared;
+      photoStatus.textContent = 'La foto se subirá al guardar el repuesto.';
+    } catch (error) {
+      if (selection !== selected) return;
+      resetPhoto();
+      photoStatus.textContent = error instanceof Error ? error.message : 'No pudimos preparar la foto.';
+    } finally {
+      if (selection === selected) submit.disabled = false;
+    }
+  });
+
+  form.addEventListener('submit', async (e) => {
     e.preventDefault();
+    if (submit.disabled) return;
     const compatModels = [...document.querySelectorAll<HTMLInputElement>('input[name="pf-compat"]:checked')].map((c) => c.value);
     const oldP = (document.getElementById('pf-oldprice') as HTMLInputElement).value;
     const brandVal = (document.getElementById('pf-brand') as HTMLInputElement).value.trim();
@@ -235,19 +297,27 @@ function openPartModal(existing?: AdminPartDto) {
       ean: (document.getElementById('pf-ean') as HTMLInputElement).value.trim() || null,
       title: (document.getElementById('pf-title') as HTMLInputElement).value.trim(),
       brand: brandVal,
-      brandGroup: brandVal.split(' ')[0].toLowerCase(),
+      brandGroup: existing?.brand === brandVal ? existing.brandGroup : brandVal.split(' ')[0].toLowerCase(),
       category: (document.getElementById('pf-cat') as HTMLSelectElement).value,
       costPrice: Number((document.getElementById('pf-cost') as HTMLInputElement).value),
       price: Number((document.getElementById('pf-price') as HTMLInputElement).value),
       oldPrice: oldP ? Number(oldP) : null,
       stockMinimo: Number((document.getElementById('pf-min') as HTMLInputElement).value),
       warehouseLocation: (document.getElementById('pf-loc') as HTMLInputElement).value.trim(),
-      imageUrl: (document.getElementById('pf-img') as HTMLInputElement).value.trim(),
+      imageUrl: imageUrl.value.trim() || 'assets/logo.png',
+      ...(pendingPhoto ? { imageUpload: pendingPhoto.split(',', 2)[1] } : {}),
       description: (document.getElementById('pf-desc') as HTMLTextAreaElement).value.trim(),
       compatModels,
-      ...(existing ? { refCode: existing.refCode, specs: existing.specs, series: existing.series, subsystem: existing.subsystem } : {}),
+      ...(existing ? {
+        refCode: existing.refCode, specs: existing.specs, series: existing.series, shortTitle: existing.shortTitle,
+        subsystem: existing.subsystem, axis: existing.axis, compound: existing.compound,
+      } : {}),
       ...(!existing ? { initialStock: Number((document.getElementById('pf-stock') as HTMLInputElement).value) } : {}),
     };
+    submit.disabled = true;
+    photoInput.disabled = true;
+    imageUrl.disabled = true;
+    submit.textContent = pendingPhoto ? 'Subiendo foto…' : 'Guardando…';
     try {
       if (existing) await internalApi.updatePart(existing.id, payload);
       else await internalApi.createPart(payload);
@@ -256,6 +326,11 @@ function openPartModal(existing?: AdminPartDto) {
       await Promise.all([loadCatalog(), loadInventoryAndKardex(), loadDashboard()]);
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Error guardando repuesto');
+    } finally {
+      submit.disabled = false;
+      photoInput.disabled = false;
+      imageUrl.disabled = false;
+      submit.textContent = 'Guardar Repuesto';
     }
   });
 }

@@ -61,12 +61,20 @@ export class AdminManageCatalogUseCase {
     return this.parts.search({ ...query, includeInactive: true });
   }
 
-  async upsertPart(input: UpsertPartInput, actor: AuthTokenPayload): Promise<PartEntity> {
+  async upsertPart(input: UpsertPartInput, actor: AuthTokenPayload, savePhoto?: () => Promise<string>): Promise<PartEntity> {
     const dup = await this.parts.findBySku(input.sku.trim());
     if (dup && dup.id !== input.id) {
       throw new ConflictError(`Ya existe un repuesto con SKU ${input.sku}.`);
     }
-    const saved = await this.parts.upsert(input, actor.sub);
+    if (input.price === 0) {
+      const current = input.id ? dup ?? await this.parts.findById(input.id) : null;
+      if (input.isActive ?? current?.isActive) {
+        throw new ValidationError('Un repuesto publicado necesita un precio de venta mayor a cero.');
+      }
+      input = { ...input, isActive: false };
+    }
+    const part = savePhoto ? { ...input, imageUrl: await savePhoto() } : input;
+    const saved = await this.parts.upsert(part, actor.sub);
     await this.audit.write({
       actorUserId: actor.sub,
       action: input.id ? 'PART_UPDATE' : 'PART_CREATE',
