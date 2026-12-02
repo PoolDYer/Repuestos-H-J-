@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html class="dark" lang="es">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <meta name="theme-color" content="#161212"/>
+  <link rel="icon" type="image/png" href="/assets/icons/icon-192.png"/>
+  <link rel="manifest" href="/manifest.webmanifest"/>
+  <title>Sin conexión | Tienda de Repuestos H&amp;J Motors</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      background: #161212;
+      color: #ede0df;
+      font-family: Inter, system-ui, -apple-system, sans-serif;
+    }
+    .card {
+      width: 100%;
+      max-width: 440px;
+      background: #221e1e;
+      border: 1px solid #524343;
+      border-radius: 16px;
+      padding: 28px;
+      text-align: center;
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.45);
+    }
+    .logo {
+      width: 76px;
+      height: 76px;
+      object-fit: contain;
+      margin: 0 auto 14px;
+      display: block;
+    }
+    h1 {
+      margin: 0 0 8px;
+      font-size: 22px;
+      color: #ffffff;
+    }
+    p {
+      margin: 0 0 20px;
+      font-size: 14px;
+      line-height: 1.5;
+      color: #d7c1c0;
+    }
+    .actions {
+      display: flex;
+      gap: 10px;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+    button, a {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 11px 18px;
+      border-radius: 10px;
+      font-size: 14px;
+      font-weight: 700;
+      text-decoration: none;
+      cursor: pointer;
+    }
+    button {
+      background: #d31010;
+      color: #ffffff;
+      border: 0;
+    }
+    button:hover { background: #b00d0d; }
+    a {
+      background: #2d2828;
+      color: #FDB813;
+      border: 1px solid #524343;
+    }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <img class="logo" src="/assets/icons/icon-192.png" alt="H&amp;J Motors"/>
+    <h1>Sin conexión a internet</h1>
+    <p>No pudimos comunicarnos con Tienda de Repuestos H&amp;J Motors. Verifica tu red y vuelve a intentarlo.</p>
+    <div class="actions">
+      <button type="button" onclick="window.location.reload()">Reintentar</button>
+      <a href="/index.html">Ir al inicio</a>
+    </div>
+  </main>
+</body>
+</html>

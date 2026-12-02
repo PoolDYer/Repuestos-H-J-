@@ -10,6 +10,13 @@
     .bg-surface-container-lowest { border-color: rgba(82,67,67,0.45); }
   </style>
   <style>html{overflow-y:scroll;scrollbar-gutter:stable;}</style>
+  <link rel="manifest" href="/manifest.webmanifest"/>
+  <meta name="theme-color" content="#161212"/>
+  <meta name="mobile-web-app-capable" content="yes"/>
+  <meta name="apple-mobile-web-app-capable" content="yes"/>
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
+  <meta name="apple-mobile-web-app-title" content="H&J Motors"/>
+  <link rel="apple-touch-icon" href="/assets/icons/apple-touch-icon.png"/>
 </head>
 <body class="bg-[#161212] font-body-md text-body-md text-[#ede0df] antialiased selection:bg-[#d31010] selection:text-white flex flex-col min-h-screen" data-page="catalogo">
   <div id="desktop-shell" class="hidden lg:block w-full">
@@ -111,17 +118,17 @@
 <div class="flex items-center justify-between">
 <div class="flex flex-col">
 <span class="font-label-md text-label-md font-bold text-white leading-tight">Solo compatibles</span>
-<span class="font-body-sm text-body-sm text-on-surface-variant">Honda CB190R 2022</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant">Todas las Motocicletas</span>
 </div>
 <!-- Switch Activo Verde -->
 <label class="relative inline-flex items-center cursor-pointer">
-<input checked="" class="sr-only peer" type="checkbox"/>
+<input class="sr-only peer" type="checkbox"/>
 <div class="w-11 h-6 bg-surface-container-highest peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#20703f]"></div>
 </label>
 </div>
 <div class="p-2 bg-[#14321f] border border-[#235835] rounded-lg text-[#78e69b] font-label-sm text-label-sm flex items-center gap-1.5 font-semibold">
 <span class="material-symbols-outlined text-[16px]">task_alt</span>
-            18 piezas con calce certificado
+            <span id="d-compat-count">0 piezas con calce certificado</span>
           </div>
 </div>
 <!-- Filtro: Categoría y Subsistemas -->
@@ -131,23 +138,26 @@
 <span class="material-symbols-outlined text-[18px] text-outline">tune</span>
 </h3>
 <div class="space-y-1.5 font-body-sm text-body-sm">
-<label class="flex items-center justify-between p-1.5 rounded-lg bg-surface-container-low border border-[#524343] font-semibold text-white cursor-pointer">
+<label class="flex items-center justify-between p-1.5 rounded-lg hover:bg-surface-container-low text-on-surface-variant cursor-pointer transition-colors">
 <span class="flex items-center gap-2">
 <input class="accent-primary-container rounded bg-surface-container-high border-[#524343]" type="checkbox"/>
                 Pastillas de Freno
               </span>
+<span class="font-data-mono text-data-mono bg-surface-container-low px-1.5 py-0.5 rounded text-outline" data-count-key="sub:pastillas">0</span>
 </label>
 <label class="flex items-center justify-between p-1.5 rounded-lg hover:bg-surface-container-low text-on-surface-variant cursor-pointer transition-colors">
 <span class="flex items-center gap-2">
 <input class="accent-primary-container rounded bg-surface-container-high border-[#524343]" type="checkbox"/>
                 Discos de Freno
               </span>
+<span class="font-data-mono text-data-mono bg-surface-container-low px-1.5 py-0.5 rounded text-outline" data-count-key="sub:discos">0</span>
 </label>
 <label class="flex items-center justify-between p-1.5 rounded-lg hover:bg-surface-container-low text-on-surface-variant cursor-pointer transition-colors">
 <span class="flex items-center gap-2">
 <input class="accent-primary-container rounded bg-surface-container-high border-[#524343]" type="checkbox"/>
                 Líquidos DOT 4 / 5.1
               </span>
+<span class="font-data-mono text-data-mono bg-surface-container-low px-1.5 py-0.5 rounded text-outline" data-count-key="sub:liquidos">0</span>
 </label>
 </div>
 </div>
@@ -157,12 +167,12 @@
             Posición de Eje
           </h3>
 <div class="grid grid-cols-2 gap-space-xs font-label-md text-label-md">
-<button class="py-2 px-3 rounded-lg bg-primary-container hover:bg-[#b50c0c] text-white font-bold flex items-center justify-center gap-1 shadow-sm transition-colors" type="button">
+<button class="py-2 px-3 rounded-lg bg-surface-container-low border border-[#524343] text-on-surface-variant hover:bg-surface-container hover:text-white font-semibold flex items-center justify-center gap-1 transition-colors" type="button">
 <span class="material-symbols-outlined text-[16px]">arrow_upward</span>
-              Delantera (18)
+              Delantera (<span data-count-key="axis:delantera">0</span>)
             </button>
-<button class="py-2 px-3 rounded-lg bg-surface-container-low border border-[#524343] text-on-surface-variant hover:bg-surface-container hover:text-white flex items-center justify-center gap-1 transition-colors" type="button">
-              Trasera (14)
+<button class="py-2 px-3 rounded-lg bg-surface-container-low border border-[#524343] text-on-surface-variant hover:bg-surface-container hover:text-white font-semibold flex items-center justify-center gap-1 transition-colors" type="button">
+              Trasera (<span data-count-key="axis:trasera">0</span>)
             </button>
 </div>
 </div>
@@ -178,18 +188,21 @@
 <input class="accent-primary-container rounded" type="checkbox"/>
                 Orgánico Urbano
               </span>
+<span class="font-data-mono text-data-mono text-outline" data-count-key="comp:organico">0</span>
 </label>
-<label class="flex items-center justify-between p-1.5 rounded-lg bg-surface-container-low border border-[#524343] font-semibold text-white cursor-pointer">
+<label class="flex items-center justify-between p-1.5 rounded-lg hover:bg-surface-container-low text-on-surface-variant cursor-pointer transition-colors">
 <span class="flex items-center gap-2">
 <input class="accent-primary-container rounded" type="checkbox"/>
                 Cerámico Kevlar
               </span>
+<span class="font-data-mono text-data-mono text-outline" data-count-key="comp:ceramico">0</span>
 </label>
 <label class="flex items-center justify-between p-1.5 rounded-lg hover:bg-surface-container-low text-on-surface-variant cursor-pointer transition-colors">
 <span class="flex items-center gap-2">
 <input class="accent-primary-container rounded" type="checkbox"/>
                 Sinterizado Racing
               </span>
+<span class="font-data-mono text-data-mono text-outline" data-count-key="comp:sinterizado">0</span>
 </label>
 </div>
 </div>
@@ -204,30 +217,35 @@
 <input class="accent-primary-container rounded" type="checkbox"/>
                 Nissin OEM Japan
               </span>
+<span class="font-data-mono text-data-mono text-outline" data-count-key="brand:nissin">0</span>
 </label>
 <label class="flex items-center justify-between p-1.5 rounded-lg hover:bg-surface-container-low text-on-surface-variant cursor-pointer transition-colors">
 <span class="flex items-center gap-2">
 <input class="accent-primary-container rounded" type="checkbox"/>
                 Brembo Italia
               </span>
+<span class="font-data-mono text-data-mono text-outline" data-count-key="brand:brembo">0</span>
 </label>
 <label class="flex items-center justify-between p-1.5 rounded-lg hover:bg-surface-container-low text-on-surface-variant cursor-pointer transition-colors">
 <span class="flex items-center gap-2">
 <input class="accent-primary-container rounded" type="checkbox"/>
                 Ferodo Racing
               </span>
+<span class="font-data-mono text-data-mono text-outline" data-count-key="brand:ferodo">0</span>
 </label>
 <label class="flex items-center justify-between p-1.5 rounded-lg hover:bg-surface-container-low text-on-surface-variant cursor-pointer transition-colors">
 <span class="flex items-center gap-2">
 <input class="accent-primary-container rounded" type="checkbox"/>
                 Bendix Moto
               </span>
+<span class="font-data-mono text-data-mono text-outline" data-count-key="brand:bendix">0</span>
 </label>
 <label class="flex items-center justify-between p-1.5 rounded-lg hover:bg-surface-container-low text-on-surface-variant cursor-pointer transition-colors">
 <span class="flex items-center gap-2">
 <input class="accent-primary-container rounded" type="checkbox"/>
                 Fras-le Brasil
               </span>
+<span class="font-data-mono text-data-mono text-outline" data-count-key="brand:frasle">0</span>
 </label>
 </div>
 </div>
@@ -238,11 +256,11 @@
           </h3>
 <div class="space-y-space-sm">
 <div class="flex items-center justify-between font-data-mono text-data-mono font-bold text-white">
-<span class="px-2 py-1 bg-surface-container-low border border-[#524343] rounded text-[#FDB813]">S/ 35.00</span>
+<span class="px-2 py-1 bg-surface-container-low border border-[#524343] rounded text-[#FDB813]">S/ 0.00</span>
 <span class="text-outline">hasta</span>
-<span class="px-2 py-1 bg-surface-container-low border border-[#524343] rounded text-[#FDB813]">S/ 180.00</span>
+<span class="px-2 py-1 bg-surface-container-low border border-[#524343] rounded text-[#FDB813]">S/ 200.00</span>
 </div>
-<input class="w-full accent-primary-container h-1.5 bg-surface-container-high rounded cursor-pointer" max="180" min="35" type="range" value="135"/>
+<input class="w-full accent-primary-container h-1.5 bg-surface-container-high rounded cursor-pointer" max="200" min="0" type="range" value="200"/>
 </div>
 </div>
 <!-- Filtro: Disponibilidad de Despacho -->
@@ -251,17 +269,19 @@
             Disponibilidad
           </h3>
 <div class="space-y-1.5 font-body-sm text-body-sm">
-<label class="flex items-center justify-between p-1.5 rounded-lg bg-surface-container-low border border-[#524343] font-semibold text-white cursor-pointer">
+<label class="flex items-center justify-between p-1.5 rounded-lg hover:bg-surface-container-low text-on-surface-variant cursor-pointer transition-colors">
 <span class="flex items-center gap-2">
 <input class="accent-primary-container rounded" type="checkbox"/>
                 Con stock
               </span>
+<span class="font-data-mono text-data-mono text-outline" data-count-key="stock:in">0</span>
 </label>
 <label class="flex items-center justify-between p-1.5 rounded-lg hover:bg-surface-container-low text-on-surface-variant cursor-pointer transition-colors">
 <span class="flex items-center gap-2">
 <input class="accent-primary-container rounded" type="checkbox"/>
                 Agotados
               </span>
+<span class="font-data-mono text-data-mono text-outline" data-count-key="stock:out">0</span>
 </label>
 </div>
 </div>
@@ -361,8 +381,8 @@
 </div>
 <div class="flex flex-col min-w-0">
 <div class="flex items-center gap-1.5 flex-wrap">
-<span class="font-headline-sm text-headline-sm uppercase tracking-wide truncate text-surface-bright">Honda CB190R 2022</span>
-<span class="px-1.5 py-0.5 rounded bg-surface-variant/20 text-inverse-on-surface font-data-mono text-label-sm">184cc Repsol/STD</span>
+<span class="font-headline-sm text-headline-sm uppercase tracking-wide truncate text-surface-bright">Todas las motos</span>
+<span id="m-bike-disp" class="px-1.5 py-0.5 rounded bg-surface-variant/20 text-inverse-on-surface font-data-mono text-label-sm"></span>
 </div>
 </div>
 </div>
@@ -372,11 +392,11 @@
 </button>
 </div>
 <div class="flex items-center justify-between pt-0.5">
-<div class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#1b4329] text-[#86efac]-container font-label-sm text-label-sm font-semibold">
+<div class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#1b4329] text-[#86efac] font-label-sm text-label-sm font-semibold">
 <span class="material-symbols-outlined text-[14px]" style="font-variation-settings: 'FILL' 1;">verified</span>
 <span>Filtro de Compatibilidad Activo</span>
 </div>
-<span class="font-data-mono text-label-sm text-outline-variant font-medium">18 repuestos calzan exacto</span>
+<span id="m-compat-count" class="font-data-mono text-label-sm text-outline-variant font-medium">0 repuestos calzan exacto</span>
 </div>
 </div>
 </section>
@@ -414,7 +434,7 @@
 <p class="font-body-sm text-body-sm text-on-surface-variant leading-tight">Ocultar piezas que requieran adaptación</p>
 </div>
 </div>
-<button aria-checked="true" aria-label="Solo repuestos compatibles" class="w-11 h-6 rounded-full bg-[#d31010] p-0.5 flex items-center justify-end transition-colors" role="switch" type="button">
+<button aria-checked="false" aria-label="Solo repuestos compatibles" class="w-11 h-6 rounded-full bg-surface-variant p-0.5 flex items-center justify-start transition-colors" role="switch" type="button">
 <span class="w-5 h-5 rounded-full bg-surface shadow-sm inline-block"></span>
 </button>
 </div>

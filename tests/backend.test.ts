@@ -72,10 +72,11 @@ describe('Modular Monolith HTTP Integration (Storefront + Auth + Sales + Kardex)
   });
 
   it('serves public catalog and settings without authentication (no client login)', async () => {
-    const [partsRes, settingsRes, bikesRes] = await Promise.all([
+    const [partsRes, settingsRes, bikesRes, bootstrapRes] = await Promise.all([
       app.inject({ method: 'GET', url: '/api/public/parts' }),
       app.inject({ method: 'GET', url: '/api/public/settings' }),
       app.inject({ method: 'GET', url: '/api/public/bikes' }),
+      app.inject({ method: 'GET', url: '/api/public/bootstrap' }),
     ]);
 
     expect(partsRes.statusCode).toBe(200);
@@ -89,6 +90,12 @@ describe('Modular Monolith HTTP Integration (Storefront + Auth + Sales + Kardex)
 
     expect(bikesRes.statusCode).toBe(200);
     expect(bikesRes.json().bikes.length).toBeGreaterThanOrEqual(20);
+
+    expect(bootstrapRes.statusCode).toBe(200);
+    const bootBody = bootstrapRes.json();
+    expect(bootBody.parts.length).toBe(partsBody.parts.length);
+    expect(bootBody.bikes.length).toBe(bikesRes.json().bikes.length);
+    expect(bootBody.settings.storeName).toBe('Tienda de Repuestos H&J Motors');
   });
 
   it('blocks unauthenticated access to internal routes', async () => {

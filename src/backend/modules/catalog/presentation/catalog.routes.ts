@@ -2,6 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import type { buildAuthHooks } from '../../../shared/presentation/httpGuards.js';
 import { PART_PHOTO_MAX_BYTES, uploadPartPhoto } from '../infrastructure/SupabasePartPhotos.js';
+import type { StoreSettingsUseCases } from '../../store-settings/application/SettingsUseCases.js';
 import type {
   AdminManageCatalogUseCase,
   GetPublicPartDetailUseCase,
@@ -55,9 +56,21 @@ export function registerCatalogRoutes(
     getDetail: GetPublicPartDetailUseCase;
     listBikes: ListBikesUseCase;
     adminManage: AdminManageCatalogUseCase;
+    settings?: StoreSettingsUseCases;
     guards: ReturnType<typeof buildAuthHooks>;
   },
 ): void {
+  // Storefront público (sin autenticación): carga inicial unificada en un solo request secuencial
+  if (deps.settings) {
+    const settingsUseCases = deps.settings;
+    app.get('/api/public/bootstrap', async () => {
+      const parts = await deps.searchPublic.execute({});
+      const bikes = await deps.listBikes.execute();
+      const settings = await settingsUseCases.getPublic();
+      return { parts, bikes, settings };
+    });
+  }
+
   // Storefront público (sin autenticación)
   app.get('/api/public/parts', async (req) => {
     const q = (req.query || {}) as Record<string, string | undefined>;

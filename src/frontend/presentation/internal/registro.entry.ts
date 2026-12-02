@@ -1,6 +1,9 @@
 import { internalApi } from '../../core/infrastructure/internalApi.js';
+import { initPwa } from '../../core/infrastructure/pwa.js';
 import type { InternalRole } from '../../core/domain/models.js';
 import { combinePhoneFromInputs } from './phoneCodeControl.js';
+
+initPwa();
 
 document.addEventListener('DOMContentLoaded', async () => {
   const authWrap = document.getElementById('reg-authcode-wrap');

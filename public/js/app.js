@@ -826,6 +826,7 @@
       motor: 'repuestos-motor',
       electricidad: 'repuestos-electricidad',
       suspension: 'repuestos-suspension',
+      llantas: 'repuestos-llantas',
       lubricantes: 'lubricantes-y-quimicos',
       accesorios: 'accesorios-taller',
       marcas: 'marcas-destacadas'
@@ -854,6 +855,7 @@
       motor: 'Motor y embrague',
       electricidad: 'Electricidad y encendido',
       suspension: 'Suspensión y dirección',
+      llantas: 'Llantas & Neumáticos',
       lubricantes: 'Lubricantes Sintéticos & Químicos',
       accesorios: 'Accesorios & Equipamiento Taller',
       marcas: 'Repuestos OEM Multimarca'
@@ -876,14 +878,19 @@
       return PRODUCTS.length === 0 ? 'Aún no hay repuestos publicados' : 'No hay repuestos con los filtros actuales';
     }
 
-    function getFilteredProducts() {
-      const bike = getActiveBike();
+    function matchesBaseCatalogQuery(p) {
+      if (activeCat !== 'todos' && activeCat !== 'marcas' && p.category.toLowerCase() !== activeCat) return false;
+      if (!searchQuery) return true;
       const normalized = value => String(value ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
       const term = normalized(searchQuery);
+      return [p.title, p.shortTitle, p.brand, p.oem, p.sku, p.ref, p.ean, p.category, ...p.compatModels]
+        .some(field => normalized(field).includes(term));
+    }
+
+    function getFilteredProducts() {
+      const bike = getActiveBike();
       let list = PRODUCTS.filter(p => {
-        if (activeCat !== 'todos' && activeCat !== 'marcas' && p.category.toLowerCase() !== activeCat) return false;
-        if (term && ![p.title, p.shortTitle, p.brand, p.oem, p.sku, p.ref, p.ean, p.category, ...p.compatModels]
-          .some(field => normalized(field).includes(term))) return false;
+        if (!matchesBaseCatalogQuery(p)) return false;
         if (filterState.onlyCompat && bike && !isProductCompatible(p, bike)) return false;
         if (filterState.axis !== 'all' && p.axis !== filterState.axis) return false;
         if (filterState.compounds.size > 0 && !filterState.compounds.has(p.compound)) return false;
@@ -897,6 +904,35 @@
       else if (filterState.sort === 'desc') list.sort((a, b) => b.price - a.price);
       else if (filterState.sort === 'stock') list.sort((a, b) => b.stock - a.stock);
       return list;
+    }
+
+    function renderSidebarStats() {
+      const bike = getActiveBike();
+      const basePool = PRODUCTS.filter(matchesBaseCatalogQuery);
+      const compatCount = basePool.filter(p => isProductCompatible(p, bike)).length;
+      const dCompat = document.getElementById('d-compat-count');
+      if (dCompat) dCompat.textContent = `${compatCount} ${compatCount === 1 ? 'pieza' : 'piezas'} con calce certificado`;
+      const mCompat = document.getElementById('m-compat-count');
+      if (mCompat) mCompat.textContent = `${compatCount} ${compatCount === 1 ? 'repuesto calza exacto' : 'repuestos calzan exacto'}`;
+
+      const countMap = {
+        'sub:pastillas': 0, 'sub:discos': 0, 'sub:liquidos': 0,
+        'axis:delantera': 0, 'axis:trasera': 0,
+        'comp:organico': 0, 'comp:ceramico': 0, 'comp:sinterizado': 0,
+        'brand:nissin': 0, 'brand:brembo': 0, 'brand:ferodo': 0, 'brand:bendix': 0, 'brand:frasle': 0,
+        'stock:in': 0, 'stock:out': 0,
+      };
+      for (const p of basePool) {
+        if (p.subsystem && Object.hasOwn(countMap, `sub:${p.subsystem}`)) countMap[`sub:${p.subsystem}`] += 1;
+        if (p.axis && Object.hasOwn(countMap, `axis:${p.axis}`)) countMap[`axis:${p.axis}`] += 1;
+        if (p.compound && Object.hasOwn(countMap, `comp:${p.compound}`)) countMap[`comp:${p.compound}`] += 1;
+        if (p.brandGroup && Object.hasOwn(countMap, `brand:${p.brandGroup}`)) countMap[`brand:${p.brandGroup}`] += 1;
+        countMap[p.stock > 0 ? 'stock:in' : 'stock:out'] += 1;
+      }
+      document.querySelectorAll('[data-count-key]').forEach(el => {
+        const key = el.getAttribute('data-count-key');
+        if (key && Object.hasOwn(countMap, key)) el.textContent = String(countMap[key]);
+      });
     }
 
     function renderPagination(id, count, totalPages, first) {
@@ -914,6 +950,7 @@
     }
 
     function renderCatalog() {
+      renderSidebarStats();
       const products = getFilteredProducts();
       const totalPages = Math.max(1, Math.ceil(products.length / pageSize));
       currentPage = Math.min(currentPage, totalPages);
@@ -953,12 +990,19 @@
       dShell.dataset.renderedDyn = '1';
 
       if (list.length === 0) {
+        const retryBtn = window.__HJ_CATALOG_UNAVAILABLE
+          ? `<button type="button" data-retry-catalog class="inline-flex items-center gap-2 px-5 py-2.5 bg-surface-container-high hover:bg-surface-container-highest border border-[#524343] text-white rounded-lg font-label-md font-bold transition-colors">Reintentar</button>`
+          : '';
         gridContainer.innerHTML = `
           <div class="col-span-full bg-[#231f1e] border border-[#524343] rounded-xl p-space-xl text-center space-y-4">
             <span class="material-symbols-outlined text-[48px] text-[#ae8882]">search_off</span>
             <h3 class="font-headline-md text-white uppercase">${emptyCatalogMessage()}</h3>
-            <a href="busqueda.html?q=${encodeURIComponent(searchQuery || 'sin-resultados')}" class="inline-flex items-center gap-2 px-5 py-2.5 bg-[#d31010] hover:bg-[#ff5449] text-white rounded-lg font-label-md font-bold transition-colors">Ir a Asistencia Técnica / Sin Resultados</a>
+            <div class="flex flex-wrap items-center justify-center gap-3">
+              ${retryBtn}
+              <a href="busqueda.html?q=${encodeURIComponent(searchQuery || 'sin-resultados')}" class="inline-flex items-center gap-2 px-5 py-2.5 bg-[#d31010] hover:bg-[#ff5449] text-white rounded-lg font-label-md font-bold transition-colors">Ir a Asistencia Técnica / Sin Resultados</a>
+            </div>
           </div>`;
+        gridContainer.querySelector('[data-retry-catalog]')?.addEventListener('click', () => window.location.reload());
         return;
       }
 
@@ -1024,6 +1068,8 @@
       const bikeTitle = bike ? `${bike.brand} ${bike.model} ${bike.year}` : 'Todas las motos';
       const bannerTitle = mShell.querySelector('.font-headline-sm.text-surface-bright');
       if (bannerTitle) bannerTitle.textContent = bikeTitle;
+      const mBikeDisp = document.getElementById('m-bike-disp');
+      if (mBikeDisp) mBikeDisp.textContent = bike ? (bike.displacement || 'OEM') : '';
       const title = document.getElementById('m-catalog-title');
       if (title) title.textContent = searchQuery ? `Resultados "${searchQuery}"` : catTitles[activeCat] || catTitles.todos;
 
@@ -1032,12 +1078,19 @@
 
       mShell.dataset.renderedDyn = '1';
       if (list.length === 0) {
+        const retryBtn = window.__HJ_CATALOG_UNAVAILABLE
+          ? `<button type="button" data-retry-catalog class="inline-flex items-center justify-center px-4 py-2 bg-surface-container-high text-on-surface border border-outline-variant rounded-lg text-xs font-bold">Reintentar</button>`
+          : '';
         listContainer.innerHTML = `
           <div class="bg-surface-container-lowest rounded-xl p-6 text-center space-y-3 shadow-sm">
             <span class="material-symbols-outlined text-[40px] text-outline">search_off</span>
             <h3 class="font-headline-sm text-on-surface uppercase">${emptyCatalogMessage()}</h3>
-            <a href="busqueda.html?q=${encodeURIComponent(searchQuery || 'sin-resultados')}" class="inline-flex items-center justify-center px-4 py-2 bg-primary text-on-primary rounded-lg text-xs font-bold">Ir a Asistencia Técnica</a>
+            <div class="flex flex-wrap items-center justify-center gap-2">
+              ${retryBtn}
+              <a href="busqueda.html?q=${encodeURIComponent(searchQuery || 'sin-resultados')}" class="inline-flex items-center justify-center px-4 py-2 bg-primary text-on-primary rounded-lg text-xs font-bold">Ir a Asistencia Técnica</a>
+            </div>
           </div>`;
+        listContainer.querySelector('[data-retry-catalog]')?.addEventListener('click', () => window.location.reload());
         return;
       }
       listContainer.innerHTML = list.map(p => {

@@ -1,10 +1,13 @@
 import { renderSaleRecord } from './saleRecord.js';
 import { formatSoles, type InventoryItemDto, type SaleChannel, type SaleDto } from '../../core/domain/models.js';
 import { internalApi } from '../../core/infrastructure/internalApi.js';
+import { initPwa } from '../../core/infrastructure/pwa.js';
 import { formatPaymentBreakdown, wireSplitPaymentControl } from './paymentSplitControl.js';
 import { combinePhoneFromInputs } from './phoneCodeControl.js';
 import { wireOwnPasswordChange } from './passwordDialog.js';
 import { renderServicesWorkspace } from './servicesPanel.js';
+
+initPwa();
 
 let currentUser: { id: string; fullName: string; role: string } | null = null;
 let inventoryCache: InventoryItemDto[] = [];

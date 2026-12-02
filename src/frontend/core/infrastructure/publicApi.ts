@@ -2,6 +2,12 @@ import type { BikeModelDto, PublicPartDto, StoreSettingsPublicDto } from '../dom
 import { httpClient } from './httpClient.js';
 
 export const publicApi = {
+  async getBootstrap(): Promise<{ parts: PublicPartDto[]; bikes: BikeModelDto[]; settings: StoreSettingsPublicDto }> {
+    return httpClient.get<{ parts: PublicPartDto[]; bikes: BikeModelDto[]; settings: StoreSettingsPublicDto }>(
+      '/api/public/bootstrap',
+    );
+  },
+
   async listParts(params?: Record<string, string>): Promise<PublicPartDto[]> {
     const qs = params ? '?' + new URLSearchParams(params).toString() : '';
     const res = await httpClient.get<{ parts: PublicPartDto[] }>(`/api/public/parts${qs}`);

@@ -1,6 +1,9 @@
 import { buildPartWhatsAppInquiryUrl, buildWhatsAppOrderPayload } from '../../core/application/whatsappOrderUseCase.js';
 import { formatSoles } from '../../core/domain/models.js';
 import { publicApi } from '../../core/infrastructure/publicApi.js';
+import { initPwa } from '../../core/infrastructure/pwa.js';
+
+initPwa();
 
 declare global {
   interface Window {
@@ -48,11 +51,7 @@ window.__HJ_CORE = {
 
 window.__hjBootstrapReady = (async (): Promise<boolean> => {
   try {
-    const [parts, bikes, settings] = await Promise.all([
-      publicApi.listParts(),
-      publicApi.listBikes(),
-      publicApi.getSettings(),
-    ]);
+    const { parts, bikes, settings } = await publicApi.getBootstrap();
     if (!Array.isArray(parts) || !Array.isArray(bikes) || !settings) {
       throw new Error('La respuesta de la API pública está incompleta.');
     }

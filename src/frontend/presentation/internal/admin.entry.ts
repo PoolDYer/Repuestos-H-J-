@@ -11,7 +11,10 @@ import {
   type UserStatus,
 } from '../../core/domain/models.js';
 import { internalApi } from '../../core/infrastructure/internalApi.js';
+import { initPwa } from '../../core/infrastructure/pwa.js';
 import { renderFinancialReportsWorkspace } from './financialReportsPanel.js';
+
+initPwa();
 import { formatPaymentBreakdown } from './paymentSplitControl.js';
 import { preparePartPhoto } from './partPhoto.js';
 import { openSellerPasswordReset, wireOwnPasswordChange } from './passwordDialog.js';

@@ -1,4 +1,7 @@
 import { internalApi } from '../../core/infrastructure/internalApi.js';
+import { initPwa } from '../../core/infrastructure/pwa.js';
+
+initPwa();
 
 async function redirectIfLoggedIn() {
   try {

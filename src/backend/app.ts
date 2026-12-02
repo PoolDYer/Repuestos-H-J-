@@ -62,6 +62,14 @@ export function buildApp(options?: { serveStatic?: boolean }): FastifyInstance {
       root: path.join(ROOT_DIR, 'public'),
       prefix: '/',
       index: ['index.html'],
+      setHeaders(res, filePath) {
+        if (filePath.endsWith(`${path.sep}sw.js`) || filePath.endsWith('/sw.js')) {
+          res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+          res.setHeader('Service-Worker-Allowed', '/');
+        } else if (filePath.endsWith('.webmanifest')) {
+          res.setHeader('Content-Type', 'application/manifest+json; charset=utf-8');
+        }
+      },
     });
   }
 
@@ -104,11 +112,14 @@ export function buildApp(options?: { serveStatic?: boolean }): FastifyInstance {
     guards,
   });
 
+  const settingsUseCases = new StoreSettingsUseCases(settingsRepo, auditWriter);
+
   registerCatalogRoutes(app, {
     searchPublic: new SearchPublicCatalogUseCase(partRepo),
     getDetail: new GetPublicPartDetailUseCase(partRepo),
     listBikes: new ListBikesUseCase(partRepo),
     adminManage: new AdminManageCatalogUseCase(partRepo, auditWriter),
+    settings: settingsUseCases,
     guards,
   });
 
@@ -129,7 +140,7 @@ export function buildApp(options?: { serveStatic?: boolean }): FastifyInstance {
   });
 
   registerSettingsRoutes(app, {
-    useCases: new StoreSettingsUseCases(settingsRepo, auditWriter),
+    useCases: settingsUseCases,
     guards,
   });
 
